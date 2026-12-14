@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "RasoiAgent — Indian Meal Prep Planner",
+  title: "rasoidash — Groceries delivered in 10 minutes",
   description:
-    "Agentic AI meal prep planner for Kerala, North Indian, and South Indian cuisines with INR budget auditing and step-by-step recipes.",
+    "10-minute grocery delivery in India with integrated Kerala, North Indian, and South Indian meal planning.",
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen antialiased bg-[#fcfaf5] text-stone-900">
+      <body className="min-h-screen antialiased bg-white text-[#1c1c1c]">
         {children}
       </body>
     </html>

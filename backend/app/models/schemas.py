@@ -23,6 +23,10 @@ class MealPlanRequest(BaseModel):
     meals_per_day: int = Field(..., ge=1, le=5, description="Meals per day")
     diet_type: DietType
     cuisine_style: CuisineStyle
+    preferred_ingredients: list[str] = Field(
+        default_factory=list,
+        description="Optional ingredients from the user's cart or pantry to prioritize",
+    )
 
 
 class IngredientItem(BaseModel):
@@ -120,3 +124,93 @@ class SwapMealRequest(BaseModel):
     day_number: int = Field(..., ge=1)
     meal_id: str
     user_preference: str | None = None
+
+
+# --- Quick Commerce Store, Cart & Order Schemas ---
+
+
+class ProductSKU(BaseModel):
+    """Retail SKU in the Quick Commerce storefront."""
+
+    sku_id: str
+    name: str
+    canonical_ingredient: str
+    category: IngredientCategory
+    pack_size: float
+    pack_unit: str
+    pack_label: str
+    mrp_inr: float
+    price_inr: float
+    discount_pct: int = 0
+    brand: str
+    in_stock: bool = True
+    delivery_mins: int = 10
+    image_emoji: str = "🛒"
+    image_url: str = "/images/products/pantry.jpg"
+
+
+class CartItemInput(BaseModel):
+    sku_id: str
+    quantity: int = Field(..., ge=0, le=50)
+
+
+class CartItemView(BaseModel):
+    sku: ProductSKU
+    quantity: int
+    line_total_inr: float
+    line_mrp_inr: float
+
+
+class CartResponse(BaseModel):
+    items: list[CartItemView]
+    total_items: int
+    subtotal_inr: float
+    total_mrp_inr: float
+    total_savings_inr: float
+
+
+class IngredientMatchInput(BaseModel):
+    name: str
+    quantity: float = Field(default=1.0, ge=0)
+    unit: str
+    category: IngredientCategory = "pantry"
+
+
+class MatchIngredientsRequest(BaseModel):
+    ingredients: list[IngredientMatchInput]
+    add_to_cart: bool = True
+
+
+class MatchedCartLine(BaseModel):
+    requested_name: str
+    requested_quantity: float
+    requested_unit: str
+    sku: ProductSKU
+    packs_needed: int
+    line_total_inr: float
+
+
+class MatchIngredientsResponse(BaseModel):
+    matched: list[MatchedCartLine]
+    unmatched: list[str]
+    added_packs: int
+    cart: CartResponse
+
+
+class OrderItem(BaseModel):
+    sku_id: str
+    name: str
+    pack_label: str
+    quantity: int
+    unit_price_inr: float
+    line_total_inr: float
+
+
+class OrderResponse(BaseModel):
+    order_id: str
+    created_at: str
+    items: list[OrderItem]
+    total_inr: float
+    total_savings_inr: float
+    eta_mins: int = 10
+    status: Literal["confirmed"] = "confirmed"

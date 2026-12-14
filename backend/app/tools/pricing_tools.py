@@ -192,14 +192,16 @@ def price_ingredient(
 
 
 def _format_display_quantity(qty: float, unit: str) -> tuple[float, str]:
-    """Convert tiny kg/l totals to g/ml for readable grocery shopping lists."""
+    """Convert tiny kg/l totals to g/ml for readable grocery shopping lists without rounding to 0."""
     if unit == "kg" and qty < 1.0:
-        return round(qty * 1000.0, 0), "g"
+        grams = qty * 1000.0
+        return (round(grams, 1) if grams < 10 else round(grams, 0)), "g"
     if unit == "l" and qty < 1.0:
-        return round(qty * 1000.0, 0), "ml"
+        mls = qty * 1000.0
+        return (round(mls, 1) if mls < 10 else round(mls, 0)), "ml"
     if unit in {"pcs", "bunch"}:
-        return round(qty, 1), unit
-    return round(qty, 2), unit
+        return max(0.5, round(qty, 1)), unit
+    return max(0.01, round(qty, 2)), unit
 
 
 def audit_and_aggregate_plan(days: list[DayPlan], budget_inr: float) -> AuditResult:

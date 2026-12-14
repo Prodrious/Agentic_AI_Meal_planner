@@ -37,6 +37,7 @@ dist/
 # Node.js & Next.js Frontend
 node_modules/
 .next/
+.next-build/
 out/
 *.tsbuildinfo
 next-env.d.ts

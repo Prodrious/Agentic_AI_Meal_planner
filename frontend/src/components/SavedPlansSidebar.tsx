@@ -2,7 +2,7 @@
 
 import React from "react";
 import { SavedPlanSummary } from "@/types/mealPlan";
-import { History, Trash2, UtensilsCrossed } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 interface SavedPlansSidebarProps {
   plans: SavedPlanSummary[];
@@ -23,67 +23,56 @@ export default function SavedPlansSidebar({
   onSelectPlan,
   onDeletePlan,
 }: SavedPlansSidebarProps) {
-  return (
-    <aside className="rounded-2xl border border-stone-200 bg-white p-4 space-y-3 shadow-xs">
-      <div className="flex items-center gap-2 pb-2 border-b border-stone-100">
-        <History className="w-4 h-4 text-amber-600" />
-        <h2 className="text-sm font-bold text-stone-900">Saved Meal Plans</h2>
-      </div>
+  if (plans.length === 0) return null;
 
-      {plans.length === 0 ? (
-        <div className="py-6 text-center text-xs text-stone-400 space-y-1.5">
-          <UtensilsCrossed className="w-5 h-5 mx-auto text-stone-300" />
-          <p>Generated plans save automatically here.</p>
-        </div>
-      ) : (
-        <div className="space-y-2 max-h-[540px] overflow-y-auto pr-0.5">
-          {plans.map((p) => {
-            const active = p.plan_id === activePlanId;
-            return (
-              <div
-                key={p.plan_id}
-                className={`group rounded-xl border p-3 transition flex items-start justify-between gap-2 ${
-                  active
-                    ? "border-amber-500 bg-amber-50/70"
-                    : "border-stone-200 hover:border-stone-300 bg-white"
-                }`}
+  return (
+    <section className="space-y-2">
+      <div className="text-xs font-bold text-[#666666] uppercase tracking-wide">
+        Saved Meal Plans
+      </div>
+      <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+        {plans.map((p) => {
+          const active = p.plan_id === activePlanId;
+          return (
+            <div
+              key={p.plan_id}
+              className={`w-[220px] shrink-0 rounded-lg border p-3 flex items-start justify-between gap-2 transition ${
+                active
+                  ? "border-[#0C831F] bg-[#F7FFF9]"
+                  : "border-[#E8E8E8] hover:border-[#CCCCCC] bg-white"
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => onSelectPlan(p.plan_id)}
+                className="text-left flex-1 cursor-pointer min-w-0"
               >
-                <button
-                  type="button"
-                  onClick={() => onSelectPlan(p.plan_id)}
-                  className="text-left flex-1 cursor-pointer"
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-stone-900">
-                    <span>{CUISINE_LABEL[p.cuisine_style] || p.cuisine_style}</span>
-                    <span
-                      className={`h-2 w-2 rounded-full ${
-                        p.diet_type === "veg" ? "bg-emerald-600" : "bg-rose-600"
-                      }`}
-                    />
-                  </div>
-                  <div className="text-[11px] text-stone-500 mt-0.5">
-                    {p.days}d • {p.people}p • {p.meals_per_day} meals/day
-                  </div>
-                  <div className="text-[11px] font-semibold mt-1 text-stone-800">
-                    ₹{p.total_estimated_cost_inr.toFixed(0)}{" "}
-                    <span className="font-normal text-stone-400">
-                      / ₹{p.budget_inr.toFixed(0)}
-                    </span>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeletePlan(p.plan_id)}
-                  aria-label="Delete saved plan"
-                  className="opacity-60 hover:opacity-100 text-stone-400 hover:text-rose-600 p-1 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </aside>
+                <div className="text-xs font-bold text-[#1C1C1C] truncate">
+                  {CUISINE_LABEL[p.cuisine_style] || p.cuisine_style} (
+                  {p.diet_type === "veg" ? "Veg" : "Non-Veg"})
+                </div>
+                <div className="text-[11px] text-[#666666] mt-0.5">
+                  {p.days}d • {p.people}p • {p.meals_per_day} meals/day
+                </div>
+                <div className="text-[12px] font-bold mt-1 text-[#0C831F]">
+                  ₹{p.total_estimated_cost_inr.toFixed(0)}{" "}
+                  <span className="font-normal text-[#828282]">
+                    / ₹{p.budget_inr.toFixed(0)}
+                  </span>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => onDeletePlan(p.plan_id)}
+                aria-label="Delete saved plan"
+                className="text-[#999999] hover:text-rose-600 p-0.5 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

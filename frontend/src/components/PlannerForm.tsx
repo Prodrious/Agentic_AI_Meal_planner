@@ -1,41 +1,49 @@
 "use client";
 
 import React, { useState } from "react";
-import { CuisineStyle, DietType, MealPlanRequest } from "@/types/mealPlan";
-import { ChefHat, IndianRupee, Users, CalendarDays, Utensils, Sparkles } from "lucide-react";
+import Image from "next/image";
+import {
+  CuisineStyle,
+  DietType,
+  MealPlanRequest,
+  ProductSKU,
+} from "@/types/mealPlan";
+import { findSkuForIngredient } from "@/lib/skuMatch";
+import { X } from "lucide-react";
 
 interface PlannerFormProps {
   onSubmit: (req: MealPlanRequest) => void;
   isGenerating: boolean;
+  cartIngredients?: string[];
+  onClearCartIngredients?: () => void;
+  products?: ProductSKU[];
 }
 
-const CUISINES: {
-  id: CuisineStyle;
-  label: string;
-  subtitle: string;
-  accent: string;
-}[] = [
+const CUISINES: { id: CuisineStyle; label: string; subtitle: string }[] = [
   {
     id: "kerala",
-    label: "Kerala Style",
-    subtitle: "Appam, Puttu, Kadala, Thoran, Matta Rice & Coconut Curries",
-    accent: "border-emerald-600 bg-emerald-50/70 text-emerald-950",
+    label: "Kerala",
+    subtitle: "Appam, Puttu, Kadala, Thoran & Matta Rice",
   },
   {
     id: "north_indian",
     label: "North Indian",
-    subtitle: "Roti, Dal Tadka, Rajma, Chole, Paneer & Homestyle Curries",
-    accent: "border-amber-600 bg-amber-50/70 text-amber-950",
+    subtitle: "Roti, Dal Tadka, Rajma, Chole & Paneer",
   },
   {
     id: "south_indian",
     label: "South Indian",
-    subtitle: "Idli, Dosa, Sambar, Pongal, Rasam, Poriyal & Chutney",
-    accent: "border-orange-600 bg-orange-50/70 text-orange-950",
+    subtitle: "Idli, Dosa, Sambar, Pongal & Poriyal",
   },
 ];
 
-export default function PlannerForm({ onSubmit, isGenerating }: PlannerFormProps) {
+export default function PlannerForm({
+  onSubmit,
+  isGenerating,
+  cartIngredients = [],
+  onClearCartIngredients,
+  products = [],
+}: PlannerFormProps) {
   const [budgetInr, setBudgetInr] = useState<number>(1500);
   const [days, setDays] = useState<number>(3);
   const [people, setPeople] = useState<number>(2);
@@ -52,37 +60,78 @@ export default function PlannerForm({ onSubmit, isGenerating }: PlannerFormProps
       meals_per_day: Math.min(5, Math.max(1, Number(mealsPerDay) || 3)),
       diet_type: dietType,
       cuisine_style: cuisineStyle,
+      preferred_ingredients: cartIngredients,
     });
   };
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 shadow-sm space-y-6"
+      className="rounded-xl border border-[#E8E8E8] bg-white p-5 space-y-5"
     >
-      <div className="flex items-center justify-between border-b border-stone-100 pb-4">
-        <div className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-xl bg-amber-600 text-white flex items-center justify-center">
-            <ChefHat className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="font-semibold text-stone-900 text-base">
-              Configure Your Meal Prep
-            </h2>
-            <p className="text-xs text-stone-500">
-              Agents plan dishes, scale recipes, and audit every rupee in INR
-            </p>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEEEEE] pb-3.5">
+        <div>
+          <h1 className="text-[20px] font-extrabold text-[#1C1C1C]">
+            Shop by Meal Plan
+          </h1>
+          <p className="text-[13px] text-[#666666] mt-0.5">
+            Build a regional menu within your budget and add missing groceries to your
+            10-minute cart.
+          </p>
+        </div>
+        <div className="text-xs text-[#666666] bg-[#F8F8F8] border border-[#EEEEEE] rounded-lg px-3 py-1.5">
+          Est. <strong className="text-[#1C1C1C]">₹{Math.round(budgetInr / Math.max(1, days * mealsPerDay))}</strong> / meal •{" "}
+          <strong className="text-[#1C1C1C]">{days * mealsPerDay}</strong> total meals
         </div>
       </div>
 
-      {/* Numeric Inputs Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Budget */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-stone-600 flex items-center gap-1.5">
-            <IndianRupee className="w-3.5 h-3.5 text-amber-600" />
-            Total Budget (INR ₹)
+      {cartIngredients.length > 0 && (
+        <div className="rounded-lg border border-[#0C831F]/25 bg-[#F7FFF9] p-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex -space-x-2 shrink-0">
+              {cartIngredients.slice(0, 4).map((name) => {
+                const sku = findSkuForIngredient(name, products);
+                return (
+                  <div
+                    key={name}
+                    className="h-8 w-8 rounded-full border border-[#E8E8E8] bg-white p-0.5 overflow-hidden"
+                  >
+                    <Image
+                      src={sku?.image_url || "/images/products/pantry.jpg"}
+                      alt={name}
+                      width={28}
+                      height={28}
+                      className="w-full h-full object-contain rounded-full"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="text-xs text-[#1C1C1C] truncate">
+              <span className="font-bold">Cooking with cart items:</span>{" "}
+              <span className="text-[#4F4F4F] capitalize">
+                {cartIngredients.join(", ")}
+              </span>
+            </div>
+          </div>
+          {onClearCartIngredients && (
+            <button
+              type="button"
+              onClick={onClearCartIngredients}
+              aria-label="Clear cart ingredients"
+              className="text-[#666666] hover:text-[#1C1C1C] p-1 cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Compact single-row controls */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-[#1C1C1C] block">
+            Budget (₹)
           </label>
           <input
             type="number"
@@ -91,15 +140,15 @@ export default function PlannerForm({ onSubmit, isGenerating }: PlannerFormProps
             required
             value={budgetInr}
             onChange={(e) => setBudgetInr(Number(e.target.value))}
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3.5 py-2.5 text-sm font-semibold text-stone-900 focus:border-amber-600 focus:bg-white focus:outline-none"
+            className="w-full h-10 rounded-lg border border-[#E0E0E0] bg-[#F8F8F8] px-3 text-sm font-bold text-[#1C1C1C] focus:border-[#0C831F] focus:bg-white focus:outline-none"
           />
-          <div className="flex gap-1.5 pt-0.5">
+          <div className="flex gap-1">
             {[800, 1500, 3000].map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => setBudgetInr(preset)}
-                className="text-[11px] px-2 py-0.5 rounded-md border border-stone-200 text-stone-600 hover:bg-amber-50 hover:border-amber-300 transition"
+                className="text-[11px] px-1.5 py-0.5 rounded border border-[#EEEEEE] text-[#666666] hover:border-[#0C831F] hover:text-[#0C831F] cursor-pointer"
               >
                 ₹{preset}
               </button>
@@ -107,11 +156,9 @@ export default function PlannerForm({ onSubmit, isGenerating }: PlannerFormProps
           </div>
         </div>
 
-        {/* Custom Days */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-stone-600 flex items-center gap-1.5">
-            <CalendarDays className="w-3.5 h-3.5 text-amber-600" />
-            Custom Days (1–30)
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-[#1C1C1C] block">
+            Days (1–30)
           </label>
           <input
             type="number"
@@ -120,15 +167,15 @@ export default function PlannerForm({ onSubmit, isGenerating }: PlannerFormProps
             required
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3.5 py-2.5 text-sm font-semibold text-stone-900 focus:border-amber-600 focus:bg-white focus:outline-none"
+            className="w-full h-10 rounded-lg border border-[#E0E0E0] bg-[#F8F8F8] px-3 text-sm font-bold text-[#1C1C1C] focus:border-[#0C831F] focus:bg-white focus:outline-none"
           />
-          <div className="flex gap-1.5 pt-0.5">
+          <div className="flex gap-1">
             {[1, 3, 5, 7].map((d) => (
               <button
                 key={d}
                 type="button"
                 onClick={() => setDays(d)}
-                className="text-[11px] px-2 py-0.5 rounded-md border border-stone-200 text-stone-600 hover:bg-amber-50 hover:border-amber-300 transition"
+                className="text-[11px] px-1.5 py-0.5 rounded border border-[#EEEEEE] text-[#666666] hover:border-[#0C831F] hover:text-[#0C831F] cursor-pointer"
               >
                 {d}d
               </button>
@@ -136,11 +183,9 @@ export default function PlannerForm({ onSubmit, isGenerating }: PlannerFormProps
           </div>
         </div>
 
-        {/* Number of People */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-stone-600 flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-amber-600" />
-            Number of People
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-[#1C1C1C] block">
+            People
           </label>
           <input
             type="number"
@@ -149,116 +194,89 @@ export default function PlannerForm({ onSubmit, isGenerating }: PlannerFormProps
             required
             value={people}
             onChange={(e) => setPeople(Number(e.target.value))}
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3.5 py-2.5 text-sm font-semibold text-stone-900 focus:border-amber-600 focus:bg-white focus:outline-none"
+            className="w-full h-10 rounded-lg border border-[#E0E0E0] bg-[#F8F8F8] px-3 text-sm font-bold text-[#1C1C1C] focus:border-[#0C831F] focus:bg-white focus:outline-none"
           />
-          <p className="text-[11px] text-stone-400">
-            Ingredients scale automatically
-          </p>
         </div>
 
-        {/* Meals Per Day */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-stone-600 flex items-center gap-1.5">
-            <Utensils className="w-3.5 h-3.5 text-amber-600" />
-            Meals Per Day
+        <div className="space-y-1">
+          <label className="text-xs font-semibold text-[#1C1C1C] block">
+            Meals / day
           </label>
           <select
             value={mealsPerDay}
             onChange={(e) => setMealsPerDay(Number(e.target.value))}
-            className="w-full rounded-xl border border-stone-200 bg-stone-50/50 px-3.5 py-2.5 text-sm font-semibold text-stone-900 focus:border-amber-600 focus:bg-white focus:outline-none"
+            className="w-full h-10 rounded-lg border border-[#E0E0E0] bg-[#F8F8F8] px-3 text-sm font-bold text-[#1C1C1C] focus:border-[#0C831F] focus:bg-white focus:outline-none"
           >
-            <option value={1}>1 Meal / day (Main)</option>
-            <option value={2}>2 Meals / day (Lunch & Dinner)</option>
-            <option value={3}>3 Meals / day (B, L, D)</option>
-            <option value={4}>4 Meals / day (+ Snack)</option>
-            <option value={5}>5 Meals / day (Full)</option>
+            <option value={1}>1 meal</option>
+            <option value={2}>2 meals</option>
+            <option value={3}>3 meals</option>
+            <option value={4}>4 meals</option>
+            <option value={5}>5 meals</option>
           </select>
-          <p className="text-[11px] text-stone-400">
-            {days * mealsPerDay} total meals planned
-          </p>
         </div>
-      </div>
 
-      {/* Diet + Cuisine Style */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Veg / Non-Veg Toggle */}
-        <div className="lg:col-span-4 space-y-2">
-          <label className="text-xs font-medium text-stone-600 block">
-            Dietary Preference
+        <div className="space-y-1 col-span-2 sm:col-span-4 lg:col-span-1">
+          <label className="text-xs font-semibold text-[#1C1C1C] block">
+            Preference
           </label>
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-stone-100 border border-stone-200">
+          <div className="grid grid-cols-2 gap-1.5 h-10">
             <button
               type="button"
               onClick={() => setDietType("veg")}
-              className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition ${
+              className={`rounded-lg text-xs font-bold border transition cursor-pointer ${
                 dietType === "veg"
-                  ? "bg-white text-emerald-700 shadow-sm border border-emerald-200"
-                  : "text-stone-600 hover:text-stone-900"
+                  ? "border-[#0C831F] bg-[#F7FFF9] text-[#0C831F]"
+                  : "border-[#E8E8E8] bg-white text-[#666666]"
               }`}
             >
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-600 inline-block" />
-              Pure Veg
+              Veg
             </button>
             <button
               type="button"
               onClick={() => setDietType("non_veg")}
-              className={`py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition ${
+              className={`rounded-lg text-xs font-bold border transition cursor-pointer ${
                 dietType === "non_veg"
-                  ? "bg-white text-rose-700 shadow-sm border border-rose-200"
-                  : "text-stone-600 hover:text-stone-900"
+                  ? "border-[#0C831F] bg-[#F7FFF9] text-[#0C831F]"
+                  : "border-[#E8E8E8] bg-white text-[#666666]"
               }`}
             >
-              <span className="h-2.5 w-2.5 rounded-full bg-rose-600 inline-block" />
-              Non-Veg Included
+              Non-Veg
             </button>
-          </div>
-        </div>
-
-        {/* Single Cuisine Style */}
-        <div className="lg:col-span-8 space-y-2">
-          <label className="text-xs font-medium text-stone-600 block">
-            Food Style (Select One)
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            {CUISINES.map((c) => {
-              const selected = cuisineStyle === c.id;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setCuisineStyle(c.id)}
-                  className={`text-left rounded-xl border p-3 transition ${
-                    selected
-                      ? `${c.accent} ring-2 ring-amber-500/20`
-                      : "border-stone-200 bg-white hover:border-stone-300"
-                  }`}
-                >
-                  <div className="text-sm font-semibold">{c.label}</div>
-                  <div className="text-[11px] text-stone-600 mt-0.5 leading-snug">
-                    {c.subtitle}
-                  </div>
-                </button>
-              );
-            })}
           </div>
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-stone-100">
-        <div className="text-xs text-stone-500">
-          Target average:{" "}
-          <span className="font-semibold text-stone-800">
-            ₹{Math.round(budgetInr / Math.max(1, days * mealsPerDay))} / meal
-          </span>{" "}
-          ({people} {people === 1 ? "person" : "people"})
+      {/* Cuisine Selection + Generate CTA */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+        <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {CUISINES.map((c) => {
+            const selected = cuisineStyle === c.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCuisineStyle(c.id)}
+                className={`text-left rounded-lg border p-3 transition cursor-pointer ${
+                  selected
+                    ? "border-[#0C831F] bg-[#F7FFF9]"
+                    : "border-[#E8E8E8] bg-white hover:border-[#CCCCCC]"
+                }`}
+              >
+                <div className="text-[13px] font-bold text-[#1C1C1C]">{c.label}</div>
+                <div className="text-[11px] text-[#666666] mt-0.5 leading-snug">
+                  {c.subtitle}
+                </div>
+              </button>
+            );
+          })}
         </div>
+
         <button
           type="submit"
           disabled={isGenerating}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-amber-700 disabled:opacity-60 disabled:cursor-not-allowed transition cursor-pointer"
+          className="lg:col-span-3 rounded-lg bg-[#0C831F] hover:bg-[#096918] px-5 py-3 text-sm font-bold text-white transition cursor-pointer disabled:opacity-60"
         >
-          <Sparkles className="w-4 h-4" />
-          {isGenerating ? "Agents Planning Your Meals..." : "Generate Agentic Meal Plan"}
+          {isGenerating ? "Building Menu..." : "Generate Meal Plan"}
         </button>
       </div>
     </form>

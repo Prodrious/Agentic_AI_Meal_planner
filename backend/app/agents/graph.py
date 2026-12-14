@@ -172,13 +172,22 @@ def build_planner_graph(llm_factory: Callable[[], Any] = default_llm_factory):
         total_meals = req.days * req.meals_per_day
         per_meal_target = round(req.budget_inr / max(1, total_meals), 2)
 
+        preferred_note = ""
+        if req.preferred_ingredients:
+            joined = ", ".join(req.preferred_ingredients[:20])
+            preferred_note = (
+                f"\n- Prioritized Cart/Pantry Ingredients: {joined} "
+                f"(incorporate these into the dishes wherever authentic to {req.cuisine_style} cuisine)."
+            )
+
         user_prompt = (
             f"Create a {req.days}-day meal outline for {req.people} people.\n"
             f"- Cuisine style: {req.cuisine_style}\n"
             f"- Cuisine guidance: {CUISINE_GUIDANCE[req.cuisine_style]}\n"
             f"- Dietary rule: {diet_rule(req.diet_type)}\n"
             f"- Meals per day ({req.meals_per_day}): {', '.join(slots)}\n"
-            f"- Total budget: ₹{req.budget_inr:.0f} (~₹{per_meal_target:.0f} per meal slot for all {req.people} people)\n"
+            f"- Total budget: ₹{req.budget_inr:.0f} (~₹{per_meal_target:.0f} per meal slot for all {req.people} people)"
+            f"{preferred_note}\n"
             f"Return exactly {total_meals} slots (days 1 to {req.days}, each with {slots})."
         )
         llm = llm_factory()

@@ -15,6 +15,7 @@ export interface MealPlanRequest {
   meals_per_day: number;
   diet_type: DietType;
   cuisine_style: CuisineStyle;
+  preferred_ingredients?: string[];
 }
 
 export interface IngredientItem {
@@ -108,4 +109,81 @@ export interface AgentStreamEvent {
   within_budget?: boolean;
   retry_count?: number;
   plan?: MealPlanResponse;
+}
+
+// --- Quick Commerce Store, Cart & Order Types ---
+
+export interface ProductSKU {
+  sku_id: string;
+  name: string;
+  canonical_ingredient: string;
+  category: IngredientCategory;
+  pack_size: number;
+  pack_unit: string;
+  pack_label: string;
+  mrp_inr: number;
+  price_inr: number;
+  discount_pct: number;
+  brand: string;
+  in_stock: boolean;
+  delivery_mins: number;
+  image_emoji: string;
+  image_url: string;
+}
+
+export interface CartItemView {
+  sku: ProductSKU;
+  quantity: number;
+  line_total_inr: number;
+  line_mrp_inr: number;
+}
+
+export interface CartResponse {
+  items: CartItemView[];
+  total_items: number;
+  subtotal_inr: number;
+  total_mrp_inr: number;
+  total_savings_inr: number;
+}
+
+export interface IngredientMatchInput {
+  name: string;
+  quantity: number;
+  unit: string;
+  category: IngredientCategory;
+}
+
+export interface MatchedCartLine {
+  requested_name: string;
+  requested_quantity: number;
+  requested_unit: string;
+  sku: ProductSKU;
+  packs_needed: number;
+  line_total_inr: number;
+}
+
+export interface MatchIngredientsResponse {
+  matched: MatchedCartLine[];
+  unmatched: string[];
+  added_packs: number;
+  cart: CartResponse;
+}
+
+export interface OrderItem {
+  sku_id: string;
+  name: string;
+  pack_label: string;
+  quantity: number;
+  unit_price_inr: number;
+  line_total_inr: number;
+}
+
+export interface OrderResponse {
+  order_id: string;
+  created_at: string;
+  items: OrderItem[];
+  total_inr: number;
+  total_savings_inr: number;
+  eta_mins: number;
+  status: "confirmed";
 }

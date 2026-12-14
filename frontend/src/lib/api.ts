@@ -1,18 +1,42 @@
 import {
   AgentStreamEvent,
+  CartResponse,
+  IngredientMatchInput,
+  MatchIngredientsResponse,
   MealPlanRequest,
   MealPlanResponse,
+  OrderResponse,
+  ProductSKU,
   SavedPlanSummary,
   SwapMealRequest,
 } from "@/types/mealPlan";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+function getApiBase(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
+  if (typeof window !== "undefined") {
+    return `http://${window.location.hostname}:8000`;
+  }
+  return "http://localhost:8000";
+}
+
+async function parseError(res: Response, fallback: string): Promise<string> {
+  try {
+    const data = await res.json();
+    if (typeof data?.detail === "string") return data.detail;
+    if (Array.isArray(data?.detail) && data.detail[0]?.msg) {
+      return data.detail[0].msg;
+    }
+  } catch {
+    // ignore json parse errors
+  }
+  return fallback;
+}
 
 export async function generatePlanStream(
   request: MealPlanRequest,
   onEvent: (event: AgentStreamEvent) => void
 ): Promise<MealPlanResponse> {
-  const response = await fetch(`${API_BASE}/api/plans/generate`, {
+  const response = await fetch(`${getApiBase()}/api/plans/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -61,14 +85,14 @@ export async function generatePlanStream(
 }
 
 export async function fetchSavedPlans(): Promise<SavedPlanSummary[]> {
-  const res = await fetch(`${API_BASE}/api/plans`);
-  if (!res.ok) throw new Error("Could not load saved plans.");
+  const res = await fetch(`${getApiBase()}/api/plans`);
+  if (!res.ok) throw new Error(await parseError(res, "Could not load saved plans."));
   return res.json();
 }
 
 export async function fetchPlanById(planId: string): Promise<MealPlanResponse> {
-  const res = await fetch(`${API_BASE}/api/plans/${planId}`);
-  if (!res.ok) throw new Error("Could not load selected plan.");
+  const res = await fetch(`${getApiBase()}/api/plans/${planId}`);
+  if (!res.ok) throw new Error(await parseError(res, "Could not load selected plan."));
   return res.json();
 }
 
@@ -76,21 +100,91 @@ export async function swapMealInPlan(
   planId: string,
   swapReq: SwapMealRequest
 ): Promise<MealPlanResponse> {
-  const res = await fetch(`${API_BASE}/api/plans/${planId}/swap-meal`, {
+  const res = await fetch(`${getApiBase()}/api/plans/${planId}/swap-meal`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(swapReq),
   });
   if (!res.ok) {
-    const detail = await res.text();
-    throw new Error(detail || "Failed to swap meal.");
+    throw new Error(await parseError(res, "Failed to swap meal."));
   }
   return res.json();
 }
 
 export async function deleteSavedPlan(planId: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/api/plans/${planId}`, {
+  const res = await fetch(`${getApiBase()}/api/plans/${planId}`, {
     method: "DELETE",
   });
-  if (!res.ok) throw new Error("Failed to delete saved plan.");
+  if (!res.ok) throw new Error(await parseError(res, "Failed to delete saved plan."));
+}
+
+// --- Quick Commerce Store, Cart & Order APIs ---
+
+export async function fetchProducts(
+  category?: string,
+  search?: string
+): Promise<ProductSKU[]> {
+  const params = new URLSearchParams();
+  if (category && category !== "all") params.set("category", category);
+  if (search && search.trim()) params.set("search", search.trim());
+  const query = params.toString();
+  const res = await fetch(`${getApiBase()}/api/store/products${query ? `?${query}` : ""}`);
+  if (!res.ok) throw new Error(await parseError(res, "Could not load store products."));
+  return res.json();
+}
+
+export async function fetchCart(): Promise<CartResponse> {
+  const res = await fetch(`${getApiBase()}/api/store/cart`);
+  if (!res.ok) throw new Error(await parseError(res, "Could not load cart."));
+  return res.json();
+}
+
+export async function setCartItem(
+  skuId: string,
+  quantity: number
+): Promise<CartResponse> {
+  const res = await fetch(`${getApiBase()}/api/store/cart/items`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sku_id: skuId, quantity }),
+  });
+  if (!res.ok) throw new Error(await parseError(res, "Failed to update cart item."));
+  return res.json();
+}
+
+export async function clearCart(): Promise<CartResponse> {
+  const res = await fetch(`${getApiBase()}/api/store/cart`, { method: "DELETE" });
+  if (!res.ok) throw new Error(await parseError(res, "Failed to clear cart."));
+  return res.json();
+}
+
+export async function matchIngredientsToCart(
+  ingredients: IngredientMatchInput[],
+  addToCart = true
+): Promise<MatchIngredientsResponse> {
+  const res = await fetch(`${getApiBase()}/api/store/cart/match-ingredients`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ingredients, add_to_cart: addToCart }),
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Failed to match ingredients to store items."));
+  }
+  return res.json();
+}
+
+export async function checkoutCart(): Promise<OrderResponse> {
+  const res = await fetch(`${getApiBase()}/api/store/checkout`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    throw new Error(await parseError(res, "Checkout failed."));
+  }
+  return res.json();
+}
+
+export async function fetchOrders(): Promise<OrderResponse[]> {
+  const res = await fetch(`${getApiBase()}/api/store/orders`);
+  if (!res.ok) throw new Error(await parseError(res, "Could not load orders."));
+  return res.json();
 }

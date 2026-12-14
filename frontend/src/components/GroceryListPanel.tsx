@@ -1,33 +1,61 @@
 "use client";
 
 import React, { useState } from "react";
-import { GroceryItem } from "@/types/mealPlan";
-import { ShoppingBasket, Copy, Check, CheckSquare, Square } from "lucide-react";
+import Image from "next/image";
+import {
+  CartResponse,
+  GroceryItem,
+  IngredientMatchInput,
+  ProductSKU,
+} from "@/types/mealPlan";
+import { findSkuForIngredient } from "@/lib/skuMatch";
+import { Check, Copy, CheckSquare, Square, Minus, Plus } from "lucide-react";
 
 interface GroceryListPanelProps {
   items: GroceryItem[];
+  products: ProductSKU[];
+  cart: CartResponse;
+  onUpdateCartQty: (skuId: string, qty: number) => void;
   totalCostInr: number;
   budgetInr: number;
   budgetStatus: "within_budget" | "tight_overrun";
+  onOrderMissing: (missing: IngredientMatchInput[]) => Promise<void>;
+  isOrderingToCart: boolean;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
-  produce: "Fresh Produce & Aromatics",
-  protein: "Proteins & Lentils",
-  grains: "Grains & Flours",
+  produce: "Vegetables & Fruits",
+  protein: "Proteins & Dal",
+  grains: "Atta, Rice & Grains",
   dairy: "Dairy & Coconut",
-  spices_oils: "Spices & Oils",
+  spices_oils: "Oil & Masalas",
   pantry: "Pantry Staples",
 };
 
 export default function GroceryListPanel({
   items,
+  products,
+  cart,
+  onUpdateCartQty,
   totalCostInr,
   budgetInr,
   budgetStatus,
+  onOrderMissing,
+  isOrderingToCart,
 }: GroceryListPanelProps) {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
+
+  const qtyBySku = new Map(cart.items.map((item) => [item.sku.sku_id, item.quantity]));
+
+  const uncheckedIngredients: IngredientMatchInput[] = items
+    .filter((item) => !checked[`${item.normalized_name}_${item.unit}`])
+    .map((item) => ({
+      name: item.normalized_name || item.name,
+      quantity: item.total_quantity,
+      unit: item.unit,
+      category: item.category,
+    }));
 
   const pct = Math.min(100, Math.round((totalCostInr / Math.max(1, budgetInr)) * 100));
 
@@ -56,97 +84,159 @@ export default function GroceryListPanel({
   };
 
   return (
-    <div className="rounded-2xl border border-stone-200 bg-white p-5 space-y-5 shadow-xs">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <ShoppingBasket className="w-5 h-5 text-amber-600" />
-          <div>
-            <h3 className="text-base font-bold text-stone-900">
-              Consolidated Grocery List
-            </h3>
-            <p className="text-xs text-stone-500">
-              {items.length} aggregated items across all planned meals
-            </p>
-          </div>
+    <div className="rounded-xl border border-[#E8E8E8] bg-white p-5 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-base font-bold text-[#1C1C1C]">
+            Shoppable Grocery List
+          </h3>
+          <p className="text-xs text-[#666666]">
+            Check off items already in your kitchen, add individual packs, or order all
+            missing items in one click.
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={copyList}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-50 cursor-pointer"
-        >
-          {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-          {copied ? "Copied" : "Copy List"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={copyList}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E8E8E8] px-3 py-2 text-xs font-bold text-[#1C1C1C] hover:border-[#1C1C1C] cursor-pointer"
+          >
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-[#0C831F]" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
+            {copied ? "Copied" : "Copy"}
+          </button>
+          <button
+            type="button"
+            disabled={isOrderingToCart || uncheckedIngredients.length === 0}
+            onClick={() => onOrderMissing(uncheckedIngredients)}
+            className="rounded-lg bg-[#0C831F] hover:bg-[#096918] px-4 py-2 text-xs font-bold text-white transition cursor-pointer disabled:opacity-50"
+          >
+            {isOrderingToCart
+              ? "Adding..."
+              : `Order Missing (${uncheckedIngredients.length})`}
+          </button>
+        </div>
       </div>
 
-      {/* Budget meter */}
-      <div className="rounded-xl bg-stone-50 border border-stone-200 p-4 space-y-2">
+      <div className="rounded-lg bg-[#F8F8F8] border border-[#EEEEEE] p-3.5 space-y-2">
         <div className="flex items-center justify-between text-xs font-semibold">
-          <span className="text-stone-600">
-            Estimated Spend: <strong className="text-stone-900">₹{totalCostInr.toFixed(0)}</strong>
+          <span className="text-[#4F4F4F]">
+            Estimated Spend:{" "}
+            <strong className="text-[#1C1C1C]">₹{totalCostInr.toFixed(0)}</strong>
           </span>
           <span
             className={
-              budgetStatus === "within_budget" ? "text-emerald-700" : "text-orange-700"
+              budgetStatus === "within_budget" ? "text-[#0C831F]" : "text-orange-700"
             }
           >
             Budget: ₹{budgetInr.toFixed(0)} ({pct}%)
           </span>
         </div>
-        <div className="h-2.5 w-full rounded-full bg-stone-200 overflow-hidden">
+        <div className="h-2 w-full rounded-full bg-[#E5E5E5] overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all ${
-              budgetStatus === "within_budget" ? "bg-emerald-600" : "bg-orange-500"
+            className={`h-full rounded-full ${
+              budgetStatus === "within_budget" ? "bg-[#0C831F]" : "bg-orange-500"
             }`}
             style={{ width: `${pct}%` }}
           />
         </div>
       </div>
 
-      {/* Categorized items */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {Object.entries(grouped).map(([category, catItems]) => (
           <div
             key={category}
-            className="rounded-xl border border-stone-200 overflow-hidden"
+            className="rounded-lg border border-[#EEEEEE] overflow-hidden"
           >
-            <div className="bg-stone-50 px-3.5 py-2 border-b border-stone-200 text-xs font-bold text-stone-700">
+            <div className="bg-[#F8F8F8] px-3.5 py-2 border-b border-[#EEEEEE] text-xs font-bold text-[#1C1C1C]">
               {CATEGORY_LABELS[category] || category}
             </div>
-            <div className="divide-y divide-stone-100">
+            <div className="divide-y divide-[#F2F2F2]">
               {catItems.map((item) => {
                 const key = `${item.normalized_name}_${item.unit}`;
                 const isDone = !!checked[key];
+                const sku = findSkuForIngredient(
+                  item.normalized_name || item.name,
+                  products
+                );
+                const qty = sku ? qtyBySku.get(sku.sku_id) || 0 : 0;
+
                 return (
-                  <button
+                  <div
                     key={key}
-                    type="button"
-                    onClick={() => toggleItem(key)}
-                    className="w-full flex items-center justify-between px-3.5 py-2.5 text-left text-xs hover:bg-stone-50 transition cursor-pointer"
+                    className="flex items-center justify-between px-3 py-2.5 text-xs gap-2.5"
                   >
-                    <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleItem(key)}
+                      className="flex items-center gap-2.5 text-left min-w-0 flex-1 cursor-pointer"
+                    >
                       {isDone ? (
-                        <CheckSquare className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <CheckSquare className="w-4 h-4 text-[#0C831F] shrink-0" />
                       ) : (
-                        <Square className="w-4 h-4 text-stone-300 shrink-0" />
+                        <Square className="w-4 h-4 text-[#CCCCCC] shrink-0" />
                       )}
-                      <span
-                        className={`font-medium ${
-                          isDone ? "line-through text-stone-400" : "text-stone-800"
-                        }`}
-                      >
-                        {item.name}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="text-stone-600 font-semibold">
-                        {item.total_quantity} {item.unit}
-                      </span>
-                      <span className="text-stone-500 w-12 text-right">
-                        ₹{item.estimated_cost_inr.toFixed(0)}
-                      </span>
-                    </div>
-                  </button>
+                      <div className="h-10 w-10 rounded-md border border-[#EEEEEE] bg-white p-0.5 flex items-center justify-center shrink-0">
+                        <Image
+                          src={sku?.image_url || "/images/products/pantry.jpg"}
+                          alt={item.name}
+                          width={34}
+                          height={34}
+                          className={`h-8 w-8 object-contain ${
+                            isDone ? "opacity-40" : ""
+                          }`}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div
+                          className={`font-semibold truncate ${
+                            isDone ? "line-through text-[#999999]" : "text-[#1C1C1C]"
+                          }`}
+                        >
+                          {sku ? sku.name : item.name}
+                        </div>
+                        <div className="text-[11px] text-[#666666]">
+                          Need {item.total_quantity} {item.unit}
+                          {sku && ` • Pack ${sku.pack_label} (₹${sku.price_inr.toFixed(0)})`}
+                        </div>
+                      </div>
+                    </button>
+
+                    {sku && !isDone && (
+                      <div className="shrink-0">
+                        {qty === 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateCartQty(sku.sku_id, 1)}
+                            className="h-[28px] w-[58px] rounded border border-[#318616] bg-[#F7FFF9] hover:bg-[#318616] text-[#318616] hover:text-white text-xs font-bold transition cursor-pointer"
+                          >
+                            ADD
+                          </button>
+                        ) : (
+                          <div className="h-[28px] w-[58px] rounded bg-[#318616] text-white flex items-center justify-between px-1.5 text-xs font-bold">
+                            <button
+                              type="button"
+                              onClick={() => onUpdateCartQty(sku.sku_id, qty - 1)}
+                              className="cursor-pointer"
+                            >
+                              <Minus className="w-3 h-3 stroke-[2.5]" />
+                            </button>
+                            <span>{qty}</span>
+                            <button
+                              type="button"
+                              onClick={() => onUpdateCartQty(sku.sku_id, qty + 1)}
+                              className="cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3 stroke-[2.5]" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>

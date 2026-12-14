@@ -1,21 +1,36 @@
 "use client";
 
 import React, { useState } from "react";
-import { DayPlan, MealItem } from "@/types/mealPlan";
-import { BookOpen, Clock, RefreshCw, Sparkles } from "lucide-react";
+import Image from "next/image";
+import {
+  DayPlan,
+  IngredientMatchInput,
+  MealItem,
+  ProductSKU,
+} from "@/types/mealPlan";
+import { findSkuForIngredient } from "@/lib/skuMatch";
 
 interface MealPlanViewProps {
   days: DayPlan[];
+  products: ProductSKU[];
   onSelectMeal: (meal: MealItem, dayNumber: number) => void;
   onSwapMeal: (dayNumber: number, mealId: string, preference?: string) => Promise<void>;
+  onOrderDishIngredients: (
+    ingredients: IngredientMatchInput[],
+    dishName: string
+  ) => Promise<void>;
   swappingMealId: string | null;
+  isOrderingToCart: boolean;
 }
 
 export default function MealPlanView({
   days,
+  products,
   onSelectMeal,
   onSwapMeal,
+  onOrderDishIngredients,
   swappingMealId,
+  isOrderingToCart,
 }: MealPlanViewProps) {
   const [selectedDay, setSelectedDay] = useState<number>(days[0]?.day_number ?? 1);
   const [swapTarget, setSwapTarget] = useState<{
@@ -35,8 +50,7 @@ export default function MealPlanView({
 
   return (
     <div className="space-y-4">
-      {/* Day Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
         {days.map((day) => {
           const active = day.day_number === activeDay?.day_number;
           return (
@@ -44,84 +58,115 @@ export default function MealPlanView({
               key={day.day_number}
               type="button"
               onClick={() => setSelectedDay(day.day_number)}
-              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold border transition cursor-pointer ${
+              className={`shrink-0 rounded-lg px-4 py-2 text-xs font-bold border transition cursor-pointer ${
                 active
-                  ? "bg-stone-900 text-white border-stone-900 shadow-xs"
-                  : "bg-white text-stone-700 border-stone-200 hover:border-amber-400"
+                  ? "bg-[#1C1C1C] text-white border-[#1C1C1C]"
+                  : "bg-white text-[#4F4F4F] border-[#E8E8E8] hover:border-[#1C1C1C]"
               }`}
             >
-              Day {day.day_number}{" "}
-              <span className={active ? "text-amber-300 ml-1" : "text-stone-400 ml-1"}>
-                ₹{day.day_total_inr.toFixed(0)}
-              </span>
+              Day {day.day_number} • ₹{day.day_total_inr.toFixed(0)}
             </button>
           );
         })}
       </div>
 
-      {/* Meals for active day */}
       {activeDay && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {activeDay.meals.map((meal) => {
             const isSwapping = swappingMealId === meal.meal_id;
             const showSwapBox =
               swapTarget?.dayNumber === activeDay.day_number &&
               swapTarget?.mealId === meal.meal_id;
 
+            // Resolve unique SKU thumbnails for this meal's ingredients
+            const seenImages = new Set<string>();
+            const thumbs: { url: string; alt: string }[] = [];
+            for (const ing of meal.ingredients) {
+              const sku = findSkuForIngredient(ing.name, products);
+              const url = sku?.image_url || "/images/products/pantry.jpg";
+              if (!seenImages.has(url)) {
+                seenImages.add(url);
+                thumbs.push({ url, alt: ing.name });
+              }
+              if (thumbs.length >= 4) break;
+            }
+
             return (
               <div
                 key={meal.meal_id}
-                className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs flex flex-col justify-between gap-4 hover:border-amber-300 transition"
+                className="rounded-xl border border-[#E8E8E8] bg-white p-4 flex flex-col justify-between gap-4 hover:shadow-[0_2px_10px_rgba(0,0,0,0.06)] transition"
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-                      {meal.slot}
-                    </span>
+                <div className="space-y-3">
+                  {/* Top row: Slot + Veg mark + Cost */}
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#666666]">{meal.slot}</span>
                     <div className="flex items-center gap-2">
                       <span
-                        className={`h-2.5 w-2.5 rounded-full ${
-                          meal.is_veg ? "bg-emerald-600" : "bg-rose-600"
+                        className={`h-2.5 w-2.5 rounded-xs ${
+                          meal.is_veg ? "bg-[#0C831F]" : "bg-rose-600"
                         }`}
-                        title={meal.is_veg ? "Vegetarian" : "Non-Vegetarian"}
+                        title={meal.is_veg ? "Veg" : "Non-Veg"}
                       />
-                      <span className="text-sm font-bold text-stone-900">
+                      <span className="font-extrabold text-[#1C1C1C]">
                         ₹{meal.estimated_cost_inr.toFixed(0)}
                       </span>
                     </div>
                   </div>
 
-                  <h3 className="text-base font-bold text-stone-900">
-                    {meal.dish_name}
-                  </h3>
-                  <p className="text-xs text-stone-600 leading-relaxed">
-                    {meal.short_description}
-                  </p>
+                  {/* Ingredient Packshot Strip */}
+                  {thumbs.length > 0 && (
+                    <div className="flex items-center gap-1.5 bg-[#F8F8F8] rounded-lg p-2 border border-[#F0F0F0]">
+                      {thumbs.map((t, idx) => (
+                        <div
+                          key={`${t.url}-${idx}`}
+                          className="h-12 w-12 rounded-md bg-white border border-[#EEEEEE] p-1 flex items-center justify-center shrink-0"
+                        >
+                          <Image
+                            src={t.url}
+                            alt={t.alt}
+                            width={40}
+                            height={40}
+                            className="h-10 w-10 object-contain"
+                          />
+                        </div>
+                      ))}
+                      {meal.ingredients.length > thumbs.length && (
+                        <span className="text-[11px] font-bold text-[#666666] pl-1">
+                          +{meal.ingredients.length - thumbs.length} more
+                        </span>
+                      )}
+                    </div>
+                  )}
 
-                  <div className="flex items-center gap-4 text-[11px] text-stone-500 pt-1">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-stone-400" />
-                      {meal.prep_time_mins + meal.cook_time_mins} mins
-                    </span>
-                    <span>{meal.ingredients.length} ingredients</span>
-                    <span>{meal.preparation_steps.length} prep steps</span>
+                  <div>
+                    <h3 className="text-[15px] font-bold text-[#1C1C1C] leading-snug">
+                      {meal.dish_name}
+                    </h3>
+                    <p className="text-xs text-[#666666] leading-relaxed mt-1 line-clamp-2">
+                      {meal.short_description}
+                    </p>
+                    <div className="text-[11px] text-[#828282] mt-1.5">
+                      {meal.prep_time_mins + meal.cook_time_mins} mins •{" "}
+                      {meal.ingredients.length} ingredients •{" "}
+                      {meal.preparation_steps.length} steps
+                    </div>
                   </div>
                 </div>
 
                 {showSwapBox ? (
-                  <div className="rounded-xl bg-stone-50 border border-stone-200 p-3 space-y-2">
+                  <div className="rounded-lg bg-[#F8F8F8] border border-[#E8E8E8] p-3 space-y-2">
                     <input
                       type="text"
-                      placeholder="Optional preference (e.g. lighter, egg-based, no coconut)..."
+                      placeholder="Optional preference (e.g. lighter, egg-based)..."
                       value={swapNote}
                       onChange={(e) => setSwapNote(e.target.value)}
-                      className="w-full rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-xs focus:outline-none focus:border-amber-500"
+                      className="w-full rounded-md border border-[#DDDDDD] bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:border-[#0C831F]"
                     />
                     <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => setSwapTarget(null)}
-                        className="text-xs text-stone-500 px-2.5 py-1 hover:text-stone-800 cursor-pointer"
+                        className="text-xs text-[#666666] px-2 py-1 cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -129,22 +174,20 @@ export default function MealPlanView({
                         type="button"
                         disabled={isSwapping}
                         onClick={handleConfirmSwap}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-60 cursor-pointer"
+                        className="rounded-md bg-[#0C831F] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#096918] disabled:opacity-60 cursor-pointer"
                       >
-                        <Sparkles className="w-3 h-3" />
-                        {isSwapping ? "Swapping..." : "Confirm Swap"}
+                        {isSwapping ? "Swapping..." : "Confirm"}
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 pt-2 border-t border-stone-100">
+                  <div className="flex items-center gap-2 pt-2 border-t border-[#F2F2F2]">
                     <button
                       type="button"
                       onClick={() => onSelectMeal(meal, activeDay.day_number)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 transition cursor-pointer"
+                      className="flex-1 rounded-lg bg-[#1C1C1C] hover:bg-[#333333] px-2.5 py-2 text-xs font-bold text-white transition cursor-pointer"
                     >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      How to Prepare
+                      Recipe
                     </button>
                     <button
                       type="button"
@@ -155,10 +198,27 @@ export default function MealPlanView({
                           mealId: meal.meal_id,
                         })
                       }
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-50 transition cursor-pointer disabled:opacity-50"
+                      className="rounded-lg border border-[#E8E8E8] bg-white hover:border-[#1C1C1C] px-2.5 py-2 text-xs font-bold text-[#1C1C1C] transition cursor-pointer disabled:opacity-50"
                     >
-                      <RefreshCw className={`w-3.5 h-3.5 ${isSwapping ? "animate-spin" : ""}`} />
                       Swap
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isOrderingToCart}
+                      onClick={() =>
+                        onOrderDishIngredients(
+                          meal.ingredients.map((ing) => ({
+                            name: ing.name,
+                            quantity: ing.quantity,
+                            unit: ing.unit,
+                            category: ing.category,
+                          })),
+                          meal.dish_name
+                        )
+                      }
+                      className="rounded-lg border border-[#318616] bg-[#F7FFF9] hover:bg-[#318616] text-[#318616] hover:text-white px-3 py-2 text-xs font-extrabold transition cursor-pointer disabled:opacity-50"
+                    >
+                      + Cart
                     </button>
                   </div>
                 )}
