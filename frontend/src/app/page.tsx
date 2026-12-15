@@ -9,26 +9,33 @@ import {
   MealPlanRequest,
   MealPlanResponse,
   OrderResponse,
+  PantryItem,
   ProductSKU,
   SavedPlanSummary,
 } from "@/types/mealPlan";
 import {
   checkoutCart,
   clearCart,
+  deletePantryItem,
   deleteSavedPlan,
   fetchCart,
+  fetchCookedMeals,
   fetchOrders,
+  fetchPantry,
   fetchPlanById,
   fetchProducts,
   fetchSavedPlans,
   generatePlanStream,
+  markMealCooked,
   matchIngredientsToCart,
   setCartItem,
   swapMealInPlan,
+  upsertPantryItem,
 } from "@/lib/api";
 import StoreHeader, { AppMode } from "@/components/StoreHeader";
 import StorefrontView from "@/components/StorefrontView";
 import CartDrawer from "@/components/CartDrawer";
+import PantryDrawer from "@/components/PantryDrawer";
 import PlannerForm from "@/components/PlannerForm";
 import AgentTimeline from "@/components/AgentTimeline";
 import MealPlanView from "@/components/MealPlanView";
@@ -65,6 +72,11 @@ export default function HomePage() {
   const [recentOrders, setRecentOrders] = useState<OrderResponse[]>([]);
   const [isOrderingToCart, setIsOrderingToCart] = useState(false);
 
+  const [pantry, setPantry] = useState<PantryItem[]>([]);
+  const [isPantryOpen, setIsPantryOpen] = useState(false);
+  const [cookedMealIds, setCookedMealIds] = useState<string[]>([]);
+  const [consumingMealId, setConsumingMealId] = useState<string | null>(null);
+
   const [savedPlans, setSavedPlans] = useState<SavedPlanSummary[]>([]);
   const [activePlan, setActivePlan] = useState<MealPlanResponse | null>(null);
   const [events, setEvents] = useState<AgentStreamEvent[]>([]);
@@ -93,14 +105,16 @@ export default function HomePage() {
 
   const loadInitialCatalogAndCart = useCallback(async () => {
     try {
-      const [fullCatalog, currentCart, ords] = await Promise.all([
+      const [fullCatalog, currentCart, ords, pantryItems] = await Promise.all([
         fetchProducts(),
         fetchCart(),
         fetchOrders(),
+        fetchPantry(),
       ]);
       setAllProducts(fullCatalog);
       setCart(currentCart);
       setRecentOrders(ords);
+      setPantry(pantryItems);
     } catch {
       // Handled gracefully if backend is offline
     }
@@ -158,12 +172,54 @@ export default function HomePage() {
       const order = await checkoutCart();
       setConfirmedOrder(order);
       setCart(EMPTY_CART);
-      const ords = await fetchOrders();
+      const [ords, updatedPantry] = await Promise.all([fetchOrders(), fetchPantry()]);
       setRecentOrders(ords);
+      setPantry(updatedPantry);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Checkout failed.");
     } finally {
       setIsCheckingOut(false);
+    }
+  };
+
+  const handleUpsertPantry = async (
+    name: string,
+    quantity: number,
+    unit: string
+  ) => {
+    setErrorMsg(null);
+    try {
+      const updated = await upsertPantryItem(name, quantity, unit);
+      setPantry(updated);
+      showToast(`Updated ${name} in Home Pantry.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not update pantry.");
+    }
+  };
+
+  const handleDeletePantry = async (canonicalIngredient: string) => {
+    setErrorMsg(null);
+    try {
+      const updated = await deletePantryItem(canonicalIngredient);
+      setPantry(updated);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not remove pantry item.");
+    }
+  };
+
+  const handleMarkCooked = async (dayNumber: number, mealId: string) => {
+    if (!activePlan) return;
+    setConsumingMealId(mealId);
+    setErrorMsg(null);
+    try {
+      const res = await markMealCooked(activePlan.plan_id, dayNumber, mealId);
+      setPantry(res.pantry);
+      setCookedMealIds(res.cooked_meal_ids);
+      showToast(res.agent_summary);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to update pantry.");
+    } finally {
+      setConsumingMealId(null);
     }
   };
 
@@ -197,8 +253,9 @@ export default function HomePage() {
     const unique = Array.from(new Set(ingredients));
     setCartIngredientsForPlan(unique);
     setIsCartOpen(false);
+    setIsPantryOpen(false);
     setMode("planner");
-    showToast(`Loaded ${unique.length} cart items into Meal Planner.`);
+    showToast(`Loaded ${unique.length} items into Meal Planner.`);
   };
 
   const handleGenerate = async (req: MealPlanRequest) => {
@@ -210,6 +267,7 @@ export default function HomePage() {
         setEvents((prev) => [...prev, ev]);
       });
       setActivePlan(plan);
+      setCookedMealIds([]);
       setActiveTab("meals");
       await loadHistory();
     } catch (err) {
@@ -222,8 +280,12 @@ export default function HomePage() {
   const handleSelectSaved = async (planId: string) => {
     setErrorMsg(null);
     try {
-      const plan = await fetchPlanById(planId);
+      const [plan, cooked] = await Promise.all([
+        fetchPlanById(planId),
+        fetchCookedMeals(planId),
+      ]);
       setActivePlan(plan);
+      setCookedMealIds(cooked);
       setEvents([]);
       setActiveTab("meals");
     } catch (err) {
@@ -279,6 +341,8 @@ export default function HomePage() {
           setConfirmedOrder(null);
           setIsCartOpen(true);
         }}
+        pantryCount={pantry.length}
+        onOpenPantry={() => setIsPantryOpen(true)}
       />
 
       {(toastMsg || errorMsg) && (
@@ -345,6 +409,7 @@ export default function HomePage() {
               cartIngredients={cartIngredientsForPlan}
               onClearCartIngredients={() => setCartIngredientsForPlan([])}
               products={allProducts}
+              pantry={pantry}
             />
 
             <AgentTimeline events={events} isGenerating={isGenerating} />
@@ -363,6 +428,13 @@ export default function HomePage() {
                         {activePlan.agent_notes}
                       </p>
                     )}
+                    {activePlan.pantry_rescued_items &&
+                      activePlan.pantry_rescued_items.length > 0 && (
+                        <p className="text-xs font-semibold text-[#0C831F]">
+                          Using from Home Pantry: {activePlan.pantry_rescued_items.join(", ")} (saves ~₹
+                          {(activePlan.pantry_savings_inr ?? 0).toFixed(0)})
+                        </p>
+                      )}
                   </div>
 
                   <div className="flex items-center gap-5">
@@ -372,12 +444,27 @@ export default function HomePage() {
                           ? "Within Budget"
                           : "Tight Overrun"}
                       </div>
-                      <div className="text-lg font-extrabold text-[#1C1C1C]">
-                        ₹{activePlan.total_estimated_cost_inr.toFixed(0)}
-                        <span className="text-xs font-normal text-[#828282] ml-1">
-                          / ₹{activePlan.request.budget_inr.toFixed(0)}
-                        </span>
-                      </div>
+                      {(activePlan.pantry_savings_inr ?? 0) > 0 &&
+                      activePlan.net_checkout_cost_inr != null ? (
+                        <div>
+                          <div className="text-lg font-extrabold text-[#1C1C1C]">
+                            Net ₹{activePlan.net_checkout_cost_inr.toFixed(0)}
+                            <span className="text-xs font-normal text-[#828282] ml-1">
+                              / ₹{activePlan.request.budget_inr.toFixed(0)}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[#666666]">
+                            Recipe value ₹{activePlan.total_estimated_cost_inr.toFixed(0)}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-lg font-extrabold text-[#1C1C1C]">
+                          ₹{activePlan.total_estimated_cost_inr.toFixed(0)}
+                          <span className="text-xs font-normal text-[#828282] ml-1">
+                            / ₹{activePlan.request.budget_inr.toFixed(0)}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <button
@@ -446,6 +533,9 @@ export default function HomePage() {
                     onOrderDishIngredients={(ings, dishName) =>
                       handleMatchAndAddToCart(ings, dishName)
                     }
+                    onMarkCooked={handleMarkCooked}
+                    cookedMealIds={cookedMealIds}
+                    consumingMealId={consumingMealId}
                     swappingMealId={swappingMealId}
                     isOrderingToCart={isOrderingToCart}
                   />
@@ -456,6 +546,7 @@ export default function HomePage() {
                     items={activePlan.grocery_list}
                     products={allProducts}
                     cart={cart}
+                    pantry={pantry}
                     onUpdateCartQty={handleUpdateCartQty}
                     totalCostInr={activePlan.total_estimated_cost_inr}
                     budgetInr={activePlan.request.budget_inr}
@@ -499,6 +590,16 @@ export default function HomePage() {
         isCheckingOut={isCheckingOut}
         confirmedOrder={confirmedOrder}
         onPlanWithCart={handlePlanWithCart}
+        onOpenPantry={() => setIsPantryOpen(true)}
+      />
+
+      <PantryDrawer
+        isOpen={isPantryOpen}
+        onClose={() => setIsPantryOpen(false)}
+        pantry={pantry}
+        onUpsertItem={handleUpsertPantry}
+        onDeleteItem={handleDeletePantry}
+        onPlanWithPantry={handlePlanWithCart}
       />
     </div>
   );

@@ -1,13 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import {
   CartResponse,
   GroceryItem,
   IngredientMatchInput,
+  PantryDiffResponse,
+  PantryItem,
   ProductSKU,
 } from "@/types/mealPlan";
+import { fetchPantryDiff } from "@/lib/api";
 import { findSkuForIngredient } from "@/lib/skuMatch";
 import { Check, Copy, CheckSquare, Square, Minus, Plus } from "lucide-react";
 
@@ -15,6 +18,7 @@ interface GroceryListPanelProps {
   items: GroceryItem[];
   products: ProductSKU[];
   cart: CartResponse;
+  pantry: PantryItem[];
   onUpdateCartQty: (skuId: string, qty: number) => void;
   totalCostInr: number;
   budgetInr: number;
@@ -36,6 +40,7 @@ export default function GroceryListPanel({
   items,
   products,
   cart,
+  pantry,
   onUpdateCartQty,
   totalCostInr,
   budgetInr,
@@ -45,17 +50,76 @@ export default function GroceryListPanel({
 }: GroceryListPanelProps) {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
+  const [pantryDiff, setPantryDiff] = useState<PantryDiffResponse | null>(null);
 
   const qtyBySku = new Map(cart.items.map((item) => [item.sku.sku_id, item.quantity]));
 
+  const diffInput: IngredientMatchInput[] = useMemo(
+    () =>
+      items.map((item) => ({
+        name: item.normalized_name || item.name,
+        quantity: item.total_quantity,
+        unit: item.unit,
+        category: item.category,
+      })),
+    [items]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (diffInput.length === 0 || pantry.length === 0) {
+      setPantryDiff(null);
+      return;
+    }
+    fetchPantryDiff(diffInput)
+      .then((res) => {
+        if (!cancelled) setPantryDiff(res);
+      })
+      .catch(() => {
+        // Ignore offline errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [diffInput, pantry]);
+
+  const diffByNormalized = useMemo(() => {
+    const map = new Map<string, PantryDiffResponse["lines"][number]>();
+    if (!pantryDiff) return map;
+    for (const line of pantryDiff.lines) {
+      map.set(line.normalized_name, line);
+    }
+    return map;
+  }, [pantryDiff]);
+
+  const applyPantryDeductions = () => {
+    if (!pantryDiff) return;
+    const next = { ...checked };
+    for (const item of items) {
+      const line = diffByNormalized.get(item.normalized_name);
+      if (line && line.fully_covered) {
+        next[`${item.normalized_name}_${item.unit}`] = true;
+      }
+    }
+    setChecked(next);
+  };
+
+  // Use net_to_buy_qty when partial pantry coverage exists
   const uncheckedIngredients: IngredientMatchInput[] = items
     .filter((item) => !checked[`${item.normalized_name}_${item.unit}`])
-    .map((item) => ({
-      name: item.normalized_name || item.name,
-      quantity: item.total_quantity,
-      unit: item.unit,
-      category: item.category,
-    }));
+    .map((item) => {
+      const diffLine = diffByNormalized.get(item.normalized_name);
+      const qty =
+        diffLine && diffLine.covered_qty > 0 && diffLine.net_to_buy_qty > 0
+          ? diffLine.net_to_buy_qty
+          : item.total_quantity;
+      return {
+        name: item.normalized_name || item.name,
+        quantity: qty,
+        unit: item.unit,
+        category: item.category,
+      };
+    });
 
   const pct = Math.min(100, Math.round((totalCostInr / Math.max(1, budgetInr)) * 100));
 
@@ -121,6 +185,29 @@ export default function GroceryListPanel({
         </div>
       </div>
 
+      {/* Pantry Diff Banner */}
+      {pantryDiff && (pantryDiff.covered_count > 0 || pantryDiff.partial_count > 0) && (
+        <div className="rounded-lg border border-[#0C831F]/30 bg-[#F7FFF9] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-[#1C1C1C]">
+            <strong className="text-[#0C831F]">Home Pantry Match:</strong>{" "}
+            {pantryDiff.covered_count} items fully covered
+            {pantryDiff.partial_count > 0
+              ? ` and ${pantryDiff.partial_count} partially covered`
+              : ""}{" "}
+            (saves ~₹{pantryDiff.total_estimated_savings_inr.toFixed(0)}).
+          </div>
+          {pantryDiff.covered_count > 0 && (
+            <button
+              type="button"
+              onClick={applyPantryDeductions}
+              className="rounded-md bg-[#0C831F] hover:bg-[#096918] text-white px-3 py-1.5 text-xs font-bold cursor-pointer"
+            >
+              Skip {pantryDiff.covered_count} Owned Items
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="rounded-lg bg-[#F8F8F8] border border-[#EEEEEE] p-3.5 space-y-2">
         <div className="flex items-center justify-between text-xs font-semibold">
           <span className="text-[#4F4F4F]">
@@ -163,6 +250,7 @@ export default function GroceryListPanel({
                   products
                 );
                 const qty = sku ? qtyBySku.get(sku.sku_id) || 0 : 0;
+                const diffLine = diffByNormalized.get(item.normalized_name);
 
                 return (
                   <div
@@ -202,6 +290,14 @@ export default function GroceryListPanel({
                           Need {item.total_quantity} {item.unit}
                           {sku && ` • Pack ${sku.pack_label} (₹${sku.price_inr.toFixed(0)})`}
                         </div>
+                        {diffLine && diffLine.pantry_available_qty > 0 && (
+                          <div className="text-[10px] font-semibold text-[#0C831F]">
+                            In pantry: {diffLine.pantry_available_qty} {diffLine.pantry_unit}
+                            {!diffLine.fully_covered && diffLine.net_to_buy_qty > 0
+                              ? ` (buy ${diffLine.net_to_buy_qty} ${item.unit})`
+                              : " (covered)"}
+                          </div>
+                        )}
                       </div>
                     </button>
 

@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import datetime, timezone
 import json
 import re
@@ -23,13 +23,20 @@ from app.agents.prompts import (
 )
 from app.agents.state import MenuSlotOutline, PlannerState
 from app.config import settings
+from app.db.repository import PantryRepository
 from app.models.schemas import (
     BatchPrepTask,
     DayPlan,
+    IngredientMatchInput,
     MealItem,
     MealPlanRequest,
     MealPlanResponse,
+    PantryItem,
     SwapMealRequest,
+)
+from app.tools.pantry_ledger import (
+    compute_pantry_diff,
+    inspect_pantry_for_planning,
 )
 from app.tools.pricing_tools import audit_and_aggregate_plan
 
@@ -163,8 +170,31 @@ async def _invoke_structured(
     raise RuntimeError(f"Failed structured invocation: {last_error}")
 
 
-def build_planner_graph(llm_factory: Callable[[], Any] = default_llm_factory):
+async def default_pantry_loader() -> list[PantryItem]:
+    return await PantryRepository().list_pantry()
+
+
+def build_planner_graph(
+    llm_factory: Callable[[], Any] = default_llm_factory,
+    pantry_loader: Callable[[], Awaitable[list[PantryItem]]] = default_pantry_loader,
+):
     """Build and compile the stateful LangGraph meal prep pipeline."""
+
+    async def pantry_inspector_node(state: PlannerState) -> dict:
+        req = state["request"]
+        if not req.use_pantry:
+            return {
+                "pantry_items": [],
+                "expiring_items_summary": [],
+                "surplus_items_summary": [],
+            }
+        pantry = await pantry_loader()
+        inspection = inspect_pantry_for_planning(pantry)
+        return {
+            "pantry_items": pantry,
+            "expiring_items_summary": inspection.expiring_summary,
+            "surplus_items_summary": inspection.surplus_summary,
+        }
 
     async def menu_architect_node(state: PlannerState) -> dict:
         req = state["request"]
@@ -180,14 +210,28 @@ def build_planner_graph(llm_factory: Callable[[], Any] = default_llm_factory):
                 f"(incorporate these into the dishes wherever authentic to {req.cuisine_style} cuisine)."
             )
 
+        pantry_note = ""
+        expiring_summary = state.get("expiring_items_summary", [])
+        surplus_summary = state.get("surplus_items_summary", [])
+        if expiring_summary:
+            pantry_note += (
+                "\n- URGENT EXPIRING PANTRY ITEMS (Use on Day 1–2 first to avoid waste): "
+                + ", ".join(expiring_summary[:12])
+            )
+        if surplus_summary:
+            pantry_note += (
+                "\n- AVAILABLE HOME PANTRY STAPLES (Already owned, reduces checkout cost): "
+                + ", ".join(surplus_summary[:15])
+            )
+
         user_prompt = (
             f"Create a {req.days}-day meal outline for {req.people} people.\n"
             f"- Cuisine style: {req.cuisine_style}\n"
             f"- Cuisine guidance: {CUISINE_GUIDANCE[req.cuisine_style]}\n"
             f"- Dietary rule: {diet_rule(req.diet_type)}\n"
             f"- Meals per day ({req.meals_per_day}): {', '.join(slots)}\n"
-            f"- Total budget: ₹{req.budget_inr:.0f} (~₹{per_meal_target:.0f} per meal slot for all {req.people} people)"
-            f"{preferred_note}\n"
+            f"- Total out-of-pocket budget: ₹{req.budget_inr:.0f} (~₹{per_meal_target:.0f} per meal slot for all {req.people} people)"
+            f"{preferred_note}{pantry_note}\n"
             f"Return exactly {total_meals} slots (days 1 to {req.days}, each with {slots})."
         )
         llm = llm_factory()
@@ -257,11 +301,42 @@ def build_planner_graph(llm_factory: Callable[[], Any] = default_llm_factory):
     async def cost_auditor_node(state: PlannerState) -> dict:
         req = state["request"]
         audit = audit_and_aggregate_plan(state["days"], req.budget_inr)
+        pantry_items = state.get("pantry_items", [])
+        pantry_savings = 0.0
+        net_checkout = audit.total_cost_inr
+        rescued: list[str] = []
+
+        if req.use_pantry and pantry_items:
+            diff = compute_pantry_diff(
+                [
+                    IngredientMatchInput(
+                        name=g.normalized_name or g.name,
+                        quantity=g.total_quantity,
+                        unit=g.unit,
+                        category=g.category,
+                    )
+                    for g in audit.grocery_list
+                ],
+                pantry_items,
+            )
+            pantry_savings = round(min(audit.total_cost_inr, diff.total_estimated_savings_inr), 2)
+            net_checkout = round(max(0.0, audit.total_cost_inr - pantry_savings), 2)
+            pantry_display_by_canon = {p.canonical_ingredient: p.display_name for p in pantry_items}
+            rescued = [
+                pantry_display_by_canon.get(line.normalized_name, line.normalized_name.title())
+                for line in diff.lines
+                if line.covered_qty > 0
+            ]
+
+        budget_delta = round(net_checkout - req.budget_inr, 2)
         return {
             "days": audit.days,
             "grocery_list": audit.grocery_list,
             "total_cost_inr": audit.total_cost_inr,
-            "budget_delta_inr": audit.budget_delta_inr,
+            "pantry_savings_inr": pantry_savings,
+            "net_checkout_cost_inr": net_checkout,
+            "pantry_rescued_items": rescued,
+            "budget_delta_inr": budget_delta,
             "expensive_meals_summary": audit.expensive_meals_summary,
         }
 
@@ -360,13 +435,15 @@ def build_planner_graph(llm_factory: Callable[[], Any] = default_llm_factory):
         return "finalize"
 
     graph = StateGraph(PlannerState)
+    graph.add_node("pantry_inspector", pantry_inspector_node)
     graph.add_node("menu_architect", menu_architect_node)
     graph.add_node("recipe_prep_agent", recipe_prep_agent_node)
     graph.add_node("cost_auditor", cost_auditor_node)
     graph.add_node("budget_refiner", budget_refiner_node)
     graph.add_node("batch_prep_strategist", batch_prep_strategist_node)
 
-    graph.set_entry_point("menu_architect")
+    graph.set_entry_point("pantry_inspector")
+    graph.add_edge("pantry_inspector", "menu_architect")
     graph.add_edge("menu_architect", "recipe_prep_agent")
     graph.add_edge("recipe_prep_agent", "cost_auditor")
     graph.add_conditional_edges(
@@ -384,6 +461,7 @@ def build_planner_graph(llm_factory: Callable[[], Any] = default_llm_factory):
 
 
 NODE_LABELS = {
+    "pantry_inspector": "Pantry Inspector checking expiring & leftover kitchen items",
     "menu_architect": "Menu Architect designing regional meal outline",
     "recipe_prep_agent": "Recipe & Prep Agent scaling ingredients & writing steps",
     "cost_auditor": "Cost & Budget Auditor pricing groceries in INR",
@@ -395,16 +473,26 @@ NODE_LABELS = {
 async def stream_meal_plan(
     request: MealPlanRequest,
     llm_factory: Callable[[], Any] = default_llm_factory,
+    pantry_loader: Callable[[], Awaitable[list[PantryItem]]] = default_pantry_loader,
 ) -> AsyncIterator[dict]:
     """Run the LangGraph workflow and yield live SSE-friendly progress events."""
-    compiled = build_planner_graph(llm_factory=llm_factory)
+    compiled = build_planner_graph(
+        llm_factory=llm_factory,
+        pantry_loader=pantry_loader,
+    )
     initial_state: PlannerState = {
         "request": request,
+        "pantry_items": [],
+        "expiring_items_summary": [],
+        "surplus_items_summary": [],
         "menu_outline": [],
         "days": [],
         "grocery_list": [],
         "batch_prep_guide": [],
         "total_cost_inr": 0.0,
+        "pantry_savings_inr": 0.0,
+        "net_checkout_cost_inr": 0.0,
+        "pantry_rescued_items": [],
         "budget_delta_inr": 0.0,
         "expensive_meals_summary": [],
         "retry_count": 0,
@@ -414,8 +502,8 @@ async def stream_meal_plan(
 
     yield {
         "event": "node_started",
-        "node": "menu_architect",
-        "message": NODE_LABELS["menu_architect"],
+        "node": "pantry_inspector",
+        "message": NODE_LABELS["pantry_inspector"],
     }
 
     accumulated = dict(initial_state)
@@ -431,20 +519,26 @@ async def stream_meal_plan(
 
             if node_name == "cost_auditor":
                 total = accumulated["total_cost_inr"]
+                savings = accumulated["pantry_savings_inr"]
+                net = accumulated["net_checkout_cost_inr"]
                 delta = accumulated["budget_delta_inr"]
                 retries = accumulated["retry_count"]
                 within = delta <= 0
+                audit_msg = (
+                    f"Audit: Net ₹{net:.0f} to buy (₹{total:.0f} recipe value, ₹{savings:.0f} saved from pantry) vs ₹{request.budget_inr:.0f} budget "
+                    if savings > 0
+                    else f"Audit: ₹{total:.0f} vs ₹{request.budget_inr:.0f} budget "
+                ) + ("(Within budget!)" if within else f"(Over by ₹{delta:.0f})")
                 yield {
                     "event": "budget_audit",
                     "total_cost_inr": total,
+                    "pantry_savings_inr": savings,
+                    "net_checkout_cost_inr": net,
                     "budget_inr": request.budget_inr,
                     "budget_delta_inr": delta,
                     "within_budget": within,
                     "retry_count": retries,
-                    "message": (
-                        f"Audit: ₹{total:.0f} vs ₹{request.budget_inr:.0f} budget "
-                        + ("(Within budget!)" if within else f"(Over by ₹{delta:.0f})")
-                    ),
+                    "message": audit_msg,
                 }
                 if not within and retries < accumulated["max_retries"]:
                     yield {
@@ -458,6 +552,19 @@ async def stream_meal_plan(
                         "node": "batch_prep_strategist",
                         "message": NODE_LABELS["batch_prep_strategist"],
                     }
+            elif node_name == "pantry_inspector":
+                exp_count = len(accumulated.get("expiring_items_summary", []))
+                pantry_count = len(accumulated.get("pantry_items", []))
+                msg = (
+                    f"Found {pantry_count} pantry items ({exp_count} expiring soon) — designing menu..."
+                    if pantry_count > 0
+                    else NODE_LABELS["menu_architect"]
+                )
+                yield {
+                    "event": "node_started",
+                    "node": "menu_architect",
+                    "message": msg,
+                }
             elif node_name == "menu_architect":
                 yield {
                     "event": "node_started",
@@ -488,6 +595,9 @@ async def stream_meal_plan(
         budget_status="within_budget" if accumulated["budget_delta_inr"] <= 0 else "tight_overrun",
         refinement_iterations=accumulated["retry_count"],
         agent_notes=accumulated.get("agent_notes", ""),
+        pantry_rescued_items=accumulated.get("pantry_rescued_items", []),
+        pantry_savings_inr=accumulated.get("pantry_savings_inr", 0.0),
+        net_checkout_cost_inr=accumulated.get("net_checkout_cost_inr", accumulated["total_cost_inr"]),
     )
     yield {
         "event": "plan_completed",
@@ -544,11 +654,42 @@ async def swap_single_meal(
             updated_days.append(d)
 
     audit = audit_and_aggregate_plan(updated_days, req.budget_inr)
+    pantry_savings = 0.0
+    net_checkout = audit.total_cost_inr
+    rescued: list[str] = []
+
+    if req.use_pantry:
+        pantry_items = await default_pantry_loader()
+        if pantry_items:
+            diff = compute_pantry_diff(
+                [
+                    IngredientMatchInput(
+                        name=g.normalized_name or g.name,
+                        quantity=g.total_quantity,
+                        unit=g.unit,
+                        category=g.category,
+                    )
+                    for g in audit.grocery_list
+                ],
+                pantry_items,
+            )
+            pantry_savings = round(min(audit.total_cost_inr, diff.total_estimated_savings_inr), 2)
+            net_checkout = round(max(0.0, audit.total_cost_inr - pantry_savings), 2)
+            pantry_display_by_canon = {p.canonical_ingredient: p.display_name for p in pantry_items}
+            rescued = [
+                pantry_display_by_canon.get(line.normalized_name, line.normalized_name.title())
+                for line in diff.lines
+                if line.covered_qty > 0
+            ]
+
     return plan.model_copy(
         update={
             "days": audit.days,
             "grocery_list": audit.grocery_list,
             "total_estimated_cost_inr": audit.total_cost_inr,
-            "budget_status": "within_budget" if audit.is_within_budget else "tight_overrun",
+            "pantry_savings_inr": pantry_savings,
+            "net_checkout_cost_inr": net_checkout,
+            "pantry_rescued_items": rescued,
+            "budget_status": "within_budget" if net_checkout <= req.budget_inr else "tight_overrun",
         }
     )

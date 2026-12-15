@@ -6,6 +6,7 @@ import {
   CuisineStyle,
   DietType,
   MealPlanRequest,
+  PantryItem,
   ProductSKU,
 } from "@/types/mealPlan";
 import { findSkuForIngredient } from "@/lib/skuMatch";
@@ -17,6 +18,7 @@ interface PlannerFormProps {
   cartIngredients?: string[];
   onClearCartIngredients?: () => void;
   products?: ProductSKU[];
+  pantry?: PantryItem[];
 }
 
 const CUISINES: { id: CuisineStyle; label: string; subtitle: string }[] = [
@@ -43,6 +45,7 @@ export default function PlannerForm({
   cartIngredients = [],
   onClearCartIngredients,
   products = [],
+  pantry = [],
 }: PlannerFormProps) {
   const [budgetInr, setBudgetInr] = useState<number>(1500);
   const [days, setDays] = useState<number>(3);
@@ -50,6 +53,12 @@ export default function PlannerForm({
   const [mealsPerDay, setMealsPerDay] = useState<number>(3);
   const [dietType, setDietType] = useState<DietType>("veg");
   const [cuisineStyle, setCuisineStyle] = useState<CuisineStyle>("kerala");
+  const [usePantry, setUsePantry] = useState<boolean>(true);
+
+  const expiringPantryCount = pantry.filter((item) => {
+    const diffMs = new Date(item.estimated_expiry_at).getTime() - Date.now();
+    return diffMs <= 72 * 3600 * 1000;
+  }).length;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,6 +70,7 @@ export default function PlannerForm({
       diet_type: dietType,
       cuisine_style: cuisineStyle,
       preferred_ingredients: cartIngredients,
+      use_pantry: usePantry,
     });
   };
 
@@ -79,9 +89,29 @@ export default function PlannerForm({
             10-minute cart.
           </p>
         </div>
-        <div className="text-xs text-[#666666] bg-[#F8F8F8] border border-[#EEEEEE] rounded-lg px-3 py-1.5">
-          Est. <strong className="text-[#1C1C1C]">₹{Math.round(budgetInr / Math.max(1, days * mealsPerDay))}</strong> / meal •{" "}
-          <strong className="text-[#1C1C1C]">{days * mealsPerDay}</strong> total meals
+        <div className="flex flex-wrap items-center gap-3">
+          {pantry.length > 0 && (
+            <label className="inline-flex items-center gap-2 rounded-lg border border-[#E8E8E8] bg-[#F8F8F8] px-3 py-1.5 text-xs font-semibold text-[#1C1C1C] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={usePantry}
+                onChange={(e) => setUsePantry(e.target.checked)}
+                className="accent-[#0C831F] h-3.5 w-3.5"
+              />
+              <span>
+                Use Home Pantry ({pantry.length}
+                {expiringPantryCount > 0 ? ` • ${expiringPantryCount} expiring soon` : ""})
+              </span>
+            </label>
+          )}
+          <div className="text-xs text-[#666666] bg-[#F8F8F8] border border-[#EEEEEE] rounded-lg px-3 py-1.5">
+            Est.{" "}
+            <strong className="text-[#1C1C1C]">
+              ₹{Math.round(budgetInr / Math.max(1, days * mealsPerDay))}
+            </strong>{" "}
+            / meal • <strong className="text-[#1C1C1C]">{days * mealsPerDay}</strong>{" "}
+            total meals
+          </div>
         </div>
       </div>
 

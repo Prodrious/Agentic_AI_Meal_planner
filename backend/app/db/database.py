@@ -84,6 +84,33 @@ async def init_db(db_path: str | None = None) -> None:
             )
             """
         )
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS pantry_inventory (
+                canonical_ingredient TEXT PRIMARY KEY,
+                display_name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                remaining_qty REAL NOT NULL,
+                unit TEXT NOT NULL,
+                source TEXT NOT NULL,
+                last_order_id TEXT,
+                updated_at TEXT NOT NULL,
+                estimated_expiry_at TEXT NOT NULL,
+                confidence TEXT NOT NULL,
+                image_url TEXT NOT NULL DEFAULT '/images/products/pantry.jpg'
+            )
+            """
+        )
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS cooked_meals (
+                plan_id TEXT NOT NULL,
+                meal_id TEXT NOT NULL,
+                cooked_at TEXT NOT NULL,
+                PRIMARY KEY (plan_id, meal_id)
+            )
+            """
+        )
 
         # Upsert SKU catalog metadata (names, images, prices) preserving cart foreign keys
         for sku in build_seed_catalog():

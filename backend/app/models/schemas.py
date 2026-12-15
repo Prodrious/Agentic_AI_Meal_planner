@@ -27,6 +27,10 @@ class MealPlanRequest(BaseModel):
         default_factory=list,
         description="Optional ingredients from the user's cart or pantry to prioritize",
     )
+    use_pantry: bool = Field(
+        default=True,
+        description="Inspect home pantry for expiring/leftover ingredients and deduct from net checkout cost",
+    )
 
 
 class IngredientItem(BaseModel):
@@ -101,6 +105,9 @@ class MealPlanResponse(BaseModel):
     budget_status: Literal["within_budget", "tight_overrun"]
     refinement_iterations: int = 0
     agent_notes: str = ""
+    pantry_rescued_items: list[str] = Field(default_factory=list)
+    pantry_savings_inr: float = 0.0
+    net_checkout_cost_inr: float | None = None
 
 
 class SavedPlanSummary(BaseModel):
@@ -214,3 +221,75 @@ class OrderResponse(BaseModel):
     total_savings_inr: float
     eta_mins: int = 10
     status: Literal["confirmed"] = "confirmed"
+
+
+# --- Order-to-Pantry Ledger & Consumption Agent Schemas ---
+
+
+class PantryItem(BaseModel):
+    canonical_ingredient: str
+    display_name: str
+    category: IngredientCategory
+    remaining_qty: float
+    unit: str
+    source: Literal["order", "manual"] = "order"
+    last_order_id: str | None = None
+    updated_at: str
+    estimated_expiry_at: str
+    confidence: Literal["high", "medium", "low"] = "high"
+    image_url: str = "/images/products/pantry.jpg"
+
+
+class PantryItemUpsert(BaseModel):
+    name: str
+    quantity: float = Field(..., ge=0)
+    unit: str = "g"
+    category: IngredientCategory = "pantry"
+
+
+class MarkMealCookedRequest(BaseModel):
+    plan_id: str
+    day_number: int = Field(..., ge=1)
+    meal_id: str
+
+
+class PantryDeduction(BaseModel):
+    canonical_ingredient: str
+    display_name: str
+    deducted_qty: float
+    unit: str
+    remaining_qty: float
+
+
+class MarkMealCookedResponse(BaseModel):
+    plan_id: str
+    meal_id: str
+    already_cooked: bool = False
+    deductions: list[PantryDeduction]
+    pantry: list[PantryItem]
+    cooked_meal_ids: list[str]
+    agent_summary: str
+
+
+class PantryDiffRequest(BaseModel):
+    items: list[IngredientMatchInput]
+
+
+class PantryDiffLine(BaseModel):
+    grocery_name: str
+    normalized_name: str
+    needed_qty: float
+    needed_unit: str
+    pantry_available_qty: float
+    pantry_unit: str
+    covered_qty: float
+    net_to_buy_qty: float
+    estimated_savings_inr: float
+    fully_covered: bool
+
+
+class PantryDiffResponse(BaseModel):
+    lines: list[PantryDiffLine]
+    total_estimated_savings_inr: float
+    covered_count: int
+    partial_count: int

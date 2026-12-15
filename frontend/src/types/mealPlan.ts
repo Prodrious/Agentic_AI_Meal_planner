@@ -16,6 +16,7 @@ export interface MealPlanRequest {
   diet_type: DietType;
   cuisine_style: CuisineStyle;
   preferred_ingredients?: string[];
+  use_pantry?: boolean;
 }
 
 export interface IngredientItem {
@@ -78,6 +79,9 @@ export interface MealPlanResponse {
   budget_status: "within_budget" | "tight_overrun";
   refinement_iterations: number;
   agent_notes: string;
+  pantry_rescued_items?: string[];
+  pantry_savings_inr?: number;
+  net_checkout_cost_inr?: number | null;
 }
 
 export interface SavedPlanSummary {
@@ -186,4 +190,58 @@ export interface OrderResponse {
   total_savings_inr: number;
   eta_mins: number;
   status: "confirmed";
+}
+
+// --- Order-to-Pantry Ledger & Consumption Agent Types ---
+
+export interface PantryItem {
+  canonical_ingredient: string;
+  display_name: string;
+  category: IngredientCategory;
+  remaining_qty: number;
+  unit: string;
+  source: "order" | "manual";
+  last_order_id: string | null;
+  updated_at: string;
+  estimated_expiry_at: string;
+  confidence: "high" | "medium" | "low";
+  image_url: string;
+}
+
+export interface PantryDeduction {
+  canonical_ingredient: string;
+  display_name: string;
+  deducted_qty: number;
+  unit: string;
+  remaining_qty: number;
+}
+
+export interface MarkMealCookedResponse {
+  plan_id: string;
+  meal_id: string;
+  already_cooked: boolean;
+  deductions: PantryDeduction[];
+  pantry: PantryItem[];
+  cooked_meal_ids: string[];
+  agent_summary: string;
+}
+
+export interface PantryDiffLine {
+  grocery_name: string;
+  normalized_name: string;
+  needed_qty: number;
+  needed_unit: string;
+  pantry_available_qty: number;
+  pantry_unit: string;
+  covered_qty: number;
+  net_to_buy_qty: number;
+  estimated_savings_inr: number;
+  fully_covered: boolean;
+}
+
+export interface PantryDiffResponse {
+  lines: PantryDiffLine[];
+  total_estimated_savings_inr: number;
+  covered_count: number;
+  partial_count: number;
 }

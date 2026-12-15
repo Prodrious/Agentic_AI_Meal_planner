@@ -13,6 +13,8 @@ interface StoreHeaderProps {
   cartCount: number;
   cartTotal: number;
   onOpenCart: () => void;
+  pantryCount: number;
+  onOpenPantry: () => void;
 }
 
 export default function StoreHeader({
@@ -23,6 +25,8 @@ export default function StoreHeader({
   cartCount,
   cartTotal,
   onOpenCart,
+  pantryCount,
+  onOpenPantry,
 }: StoreHeaderProps) {
   return (
     <header className="sticky top-0 z-30 bg-white border-b border-[#EEEEEE]">
@@ -66,12 +70,20 @@ export default function StoreHeader({
           />
         </div>
 
-        {/* Right Actions: Clean text mode switch + Green Cart Button */}
-        <div className="flex items-center gap-5 shrink-0">
+        {/* Right Actions: Clean text links + Green Cart Button */}
+        <div className="flex items-center gap-4 sm:gap-5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenPantry}
+            className="text-[14px] font-medium text-[#1C1C1C] hover:text-[#0C831F] transition cursor-pointer whitespace-nowrap"
+          >
+            Pantry{pantryCount > 0 ? ` (${pantryCount})` : ""}
+          </button>
+
           <button
             type="button"
             onClick={() => onModeChange(mode === "store" ? "planner" : "store")}
-            className={`text-[15px] font-medium transition cursor-pointer whitespace-nowrap ${
+            className={`text-[14px] font-medium transition cursor-pointer whitespace-nowrap ${
               mode === "planner"
                 ? "text-[#0C831F] font-bold underline underline-offset-4"
                 : "text-[#1C1C1C] hover:text-[#0C831F]"

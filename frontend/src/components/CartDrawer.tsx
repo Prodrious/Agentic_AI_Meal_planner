@@ -15,6 +15,7 @@ interface CartDrawerProps {
   isCheckingOut: boolean;
   confirmedOrder: OrderResponse | null;
   onPlanWithCart: (ingredients: string[]) => void;
+  onOpenPantry?: () => void;
 }
 
 export default function CartDrawer({
@@ -27,6 +28,7 @@ export default function CartDrawer({
   isCheckingOut,
   confirmedOrder,
   onPlanWithCart,
+  onOpenPantry,
 }: CartDrawerProps) {
   if (!isOpen) return null;
 
@@ -86,6 +88,18 @@ export default function CartDrawer({
                   </div>
                 ))}
               </div>
+              {onOpenPantry && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenPantry();
+                  }}
+                  className="w-full rounded-lg border border-[#0C831F] bg-[#F7FFF9] text-[#0C831F] py-2 text-xs font-bold hover:bg-[#0C831F] hover:text-white transition cursor-pointer"
+                >
+                  Stock credited to Home Pantry • View Pantry
+                </button>
+              )}
             </div>
           ) : cart.items.length === 0 ? (
             <div className="rounded-xl bg-white border border-[#E8E8E8] py-14 px-6 text-center space-y-2">

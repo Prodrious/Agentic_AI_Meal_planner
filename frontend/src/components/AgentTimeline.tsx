@@ -10,6 +10,7 @@ interface AgentTimelineProps {
 }
 
 const PIPELINE_STEPS = [
+  { id: "pantry_inspector", label: "Pantry Rescue" },
   { id: "menu_architect", label: "Menu Outline" },
   { id: "recipe_prep_agent", label: "Recipes & Scaling" },
   { id: "cost_auditor", label: "Budget Audit" },

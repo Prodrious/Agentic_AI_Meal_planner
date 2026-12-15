@@ -19,6 +19,9 @@ interface MealPlanViewProps {
     ingredients: IngredientMatchInput[],
     dishName: string
   ) => Promise<void>;
+  onMarkCooked: (dayNumber: number, mealId: string) => Promise<void>;
+  cookedMealIds: string[];
+  consumingMealId: string | null;
   swappingMealId: string | null;
   isOrderingToCart: boolean;
 }
@@ -29,6 +32,9 @@ export default function MealPlanView({
   onSelectMeal,
   onSwapMeal,
   onOrderDishIngredients,
+  onMarkCooked,
+  cookedMealIds,
+  consumingMealId,
   swappingMealId,
   isOrderingToCart,
 }: MealPlanViewProps) {
@@ -74,6 +80,8 @@ export default function MealPlanView({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {activeDay.meals.map((meal) => {
             const isSwapping = swappingMealId === meal.meal_id;
+            const isCooked = cookedMealIds.includes(meal.meal_id);
+            const isConsuming = consumingMealId === meal.meal_id;
             const showSwapBox =
               swapTarget?.dayNumber === activeDay.day_number &&
               swapTarget?.mealId === meal.meal_id;
@@ -181,13 +189,25 @@ export default function MealPlanView({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-2 pt-2 border-t border-[#F2F2F2]">
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#F2F2F2]">
                     <button
                       type="button"
                       onClick={() => onSelectMeal(meal, activeDay.day_number)}
                       className="flex-1 rounded-lg bg-[#1C1C1C] hover:bg-[#333333] px-2.5 py-2 text-xs font-bold text-white transition cursor-pointer"
                     >
                       Recipe
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isCooked || isConsuming}
+                      onClick={() => onMarkCooked(activeDay.day_number, meal.meal_id)}
+                      className={`rounded-lg border px-2.5 py-2 text-xs font-bold transition ${
+                        isCooked
+                          ? "border-[#0C831F]/30 bg-[#F7FFF9] text-[#0C831F] cursor-default"
+                          : "border-[#E8E8E8] bg-white hover:border-[#0C831F] hover:text-[#0C831F] text-[#1C1C1C] cursor-pointer"
+                      }`}
+                    >
+                      {isCooked ? "Cooked ✓" : isConsuming ? "Updating..." : "Mark Cooked"}
                     </button>
                     <button
                       type="button"
@@ -216,7 +236,7 @@ export default function MealPlanView({
                           meal.dish_name
                         )
                       }
-                      className="rounded-lg border border-[#318616] bg-[#F7FFF9] hover:bg-[#318616] text-[#318616] hover:text-white px-3 py-2 text-xs font-extrabold transition cursor-pointer disabled:opacity-50"
+                      className="rounded-lg border border-[#318616] bg-[#F7FFF9] hover:bg-[#318616] text-[#318616] hover:text-white px-2.5 py-2 text-xs font-extrabold transition cursor-pointer disabled:opacity-50"
                     >
                       + Cart
                     </button>

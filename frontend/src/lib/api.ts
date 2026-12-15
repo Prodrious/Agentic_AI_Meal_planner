@@ -1,11 +1,15 @@
 import {
   AgentStreamEvent,
   CartResponse,
+  IngredientCategory,
   IngredientMatchInput,
+  MarkMealCookedResponse,
   MatchIngredientsResponse,
   MealPlanRequest,
   MealPlanResponse,
   OrderResponse,
+  PantryDiffResponse,
+  PantryItem,
   ProductSKU,
   SavedPlanSummary,
   SwapMealRequest,
@@ -186,5 +190,73 @@ export async function checkoutCart(): Promise<OrderResponse> {
 export async function fetchOrders(): Promise<OrderResponse[]> {
   const res = await fetch(`${getApiBase()}/api/store/orders`);
   if (!res.ok) throw new Error(await parseError(res, "Could not load orders."));
+  return res.json();
+}
+
+// --- Order-to-Pantry Ledger & Consumption Agent APIs ---
+
+export async function fetchPantry(): Promise<PantryItem[]> {
+  const res = await fetch(`${getApiBase()}/api/store/pantry`);
+  if (!res.ok) throw new Error(await parseError(res, "Could not load pantry."));
+  return res.json();
+}
+
+export async function upsertPantryItem(
+  name: string,
+  quantity: number,
+  unit: string,
+  category: IngredientCategory = "pantry"
+): Promise<PantryItem[]> {
+  const res = await fetch(`${getApiBase()}/api/store/pantry/items`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, quantity, unit, category }),
+  });
+  if (!res.ok) throw new Error(await parseError(res, "Could not update pantry item."));
+  return res.json();
+}
+
+export async function deletePantryItem(canonicalIngredient: string): Promise<PantryItem[]> {
+  const res = await fetch(
+    `${getApiBase()}/api/store/pantry/items/${encodeURIComponent(canonicalIngredient)}`,
+    { method: "DELETE" }
+  );
+  if (!res.ok) throw new Error(await parseError(res, "Could not remove pantry item."));
+  return res.json();
+}
+
+export async function fetchPantryDiff(
+  items: IngredientMatchInput[]
+): Promise<PantryDiffResponse> {
+  const res = await fetch(`${getApiBase()}/api/store/pantry/diff`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items }),
+  });
+  if (!res.ok) throw new Error(await parseError(res, "Could not check pantry diff."));
+  return res.json();
+}
+
+export async function fetchCookedMeals(planId: string): Promise<string[]> {
+  const res = await fetch(`${getApiBase()}/api/store/pantry/cooked/${planId}`);
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function markMealCooked(
+  planId: string,
+  dayNumber: number,
+  mealId: string
+): Promise<MarkMealCookedResponse> {
+  const res = await fetch(`${getApiBase()}/api/store/pantry/consume-meal`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      plan_id: planId,
+      day_number: dayNumber,
+      meal_id: mealId,
+    }),
+  });
+  if (!res.ok) throw new Error(await parseError(res, "Failed to mark meal cooked."));
   return res.json();
 }

@@ -47,7 +47,8 @@ Guidelines:
 2. Respect the dietary rule strictly (veg vs non-veg).
 3. Keep the total budget in mind! Estimate roughly how much each meal can cost per person and avoid putting expensive proteins (mutton, prawns, heavy paneer) in every meal if the budget is tight.
 4. Design smart meal-prep continuity (e.g., making a larger batch of sambar/dal/chutney or rice base across two meals without feeling repetitive).
-5. Every dish name must be a real, appetizing home-cooked Indian dish."""
+5. When expiring or leftover pantry ingredients are provided, schedule authentic dishes on Day 1–2 first to consume them before spoilage.
+6. Every dish name must be a real, appetizing home-cooked Indian dish."""
 
 
 RECIPE_PREP_SYSTEM = """You are the Recipe & Culinary Prep Agent.
