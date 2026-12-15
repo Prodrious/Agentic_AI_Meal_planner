@@ -77,7 +77,7 @@ export default function PlannerForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-xl border border-[#E8E8E8] bg-white p-5 space-y-5"
+      className="rounded-2xl border border-[#ECEAE4] bg-white p-5 shadow-[0_1px_4px_rgba(0,0,0,0.03)] space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEEEEE] pb-3.5">
         <div>

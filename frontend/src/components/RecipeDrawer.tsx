@@ -4,16 +4,19 @@ import React from "react";
 import Image from "next/image";
 import {
   CartResponse,
+  CuisineStyle,
   IngredientMatchInput,
   MealItem,
   ProductSKU,
 } from "@/types/mealPlan";
 import { findSkuForIngredient } from "@/lib/skuMatch";
-import { Minus, Plus, X } from "lucide-react";
+import { getDishImage } from "@/lib/dishImage";
+import { Check, Minus, Plus, X } from "lucide-react";
 
 interface RecipeDrawerProps {
   meal: MealItem | null;
   dayNumber: number | null;
+  cuisineStyle?: CuisineStyle;
   products: ProductSKU[];
   cart: CartResponse;
   onUpdateCartQty: (skuId: string, qty: number) => void;
@@ -22,35 +25,54 @@ interface RecipeDrawerProps {
     ingredients: IngredientMatchInput[],
     dishName: string
   ) => Promise<void>;
+  onMarkCooked?: (dayNumber: number, mealId: string) => Promise<void>;
+  isCooked?: boolean;
+  isConsuming?: boolean;
   isOrderingToCart?: boolean;
 }
 
 export default function RecipeDrawer({
   meal,
   dayNumber,
+  cuisineStyle = "kerala",
   products,
   cart,
   onUpdateCartQty,
   onClose,
   onOrderDishIngredients,
+  onMarkCooked,
+  isCooked = false,
+  isConsuming = false,
   isOrderingToCart = false,
 }: RecipeDrawerProps) {
   if (!meal) return null;
 
   const qtyBySku = new Map(cart.items.map((item) => [item.sku.sku_id, item.quantity]));
+  const dishPhoto = getDishImage(meal, cuisineStyle);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/45">
       <div className="w-full max-w-xl bg-white h-full overflow-y-auto shadow-2xl border-l border-[#EEEEEE] flex flex-col">
         <div className="sticky top-0 z-10 bg-white border-b border-[#EEEEEE] px-6 py-4 flex items-start justify-between gap-4">
-          <div>
-            <div className="text-xs font-semibold text-[#666666]">
-              Day {dayNumber} • {meal.slot} • {meal.is_veg ? "Veg" : "Non-Veg"}
+          <div className="flex items-start gap-3.5 min-w-0">
+            <div className="relative w-16 h-16 rounded-xl overflow-hidden border border-[#ECEAE4] bg-[#FAF8F3] shrink-0">
+              <Image
+                src={dishPhoto.src}
+                alt={dishPhoto.alt}
+                fill
+                sizes="64px"
+                className="object-cover"
+              />
             </div>
-            <h3 className="text-lg font-extrabold text-[#1C1C1C] mt-0.5">
-              {meal.dish_name}
-            </h3>
-            <p className="text-xs text-[#666666] mt-0.5">{meal.short_description}</p>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[#666666]">
+                Day {dayNumber} • {meal.slot} • {meal.is_veg ? "Veg" : "Non-Veg"}
+              </div>
+              <h3 className="text-lg font-extrabold text-[#1C1C1C] mt-0.5">
+                {meal.dish_name}
+              </h3>
+              <p className="text-xs text-[#666666] mt-0.5">{meal.short_description}</p>
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -88,26 +110,43 @@ export default function RecipeDrawer({
               <h4 className="text-sm font-bold text-[#1C1C1C]">
                 Ingredients ({meal.servings} servings)
               </h4>
-              {onOrderDishIngredients && (
-                <button
-                  type="button"
-                  disabled={isOrderingToCart}
-                  onClick={() =>
-                    onOrderDishIngredients(
-                      meal.ingredients.map((ing) => ({
-                        name: ing.name,
-                        quantity: ing.quantity,
-                        unit: ing.unit,
-                        category: ing.category,
-                      })),
-                      meal.dish_name
-                    )
-                  }
-                  className="rounded-lg bg-[#0C831F] hover:bg-[#096918] px-3 py-1.5 text-xs font-bold text-white transition cursor-pointer disabled:opacity-50"
-                >
-                  {isOrderingToCart ? "Adding..." : "Add All to Cart"}
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {onMarkCooked && dayNumber !== null && (
+                  <button
+                    type="button"
+                    disabled={isCooked || isConsuming}
+                    onClick={() => onMarkCooked(dayNumber, meal.meal_id)}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                      isCooked
+                        ? "border-[#0C831F]/30 bg-[#F7FFF9] text-[#0C831F] cursor-default"
+                        : "border-[#E0E0E0] bg-white hover:border-[#0C831F] hover:text-[#0C831F] text-[#1C1C1C] cursor-pointer"
+                    }`}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    {isCooked ? "Cooked" : isConsuming ? "Updating..." : "Mark Cooked"}
+                  </button>
+                )}
+                {onOrderDishIngredients && (
+                  <button
+                    type="button"
+                    disabled={isOrderingToCart}
+                    onClick={() =>
+                      onOrderDishIngredients(
+                        meal.ingredients.map((ing) => ({
+                          name: ing.name,
+                          quantity: ing.quantity,
+                          unit: ing.unit,
+                          category: ing.category,
+                        })),
+                        meal.dish_name
+                      )
+                    }
+                    className="rounded-lg bg-[#0C831F] hover:bg-[#096918] px-3 py-1.5 text-xs font-bold text-white transition cursor-pointer disabled:opacity-50"
+                  >
+                    {isOrderingToCart ? "Adding..." : "Add All to Cart"}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="rounded-lg border border-[#EEEEEE] divide-y divide-[#F5F5F5]">
               {meal.ingredients.map((ing, idx) => {

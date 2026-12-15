@@ -36,16 +36,10 @@ import StoreHeader, { AppMode } from "@/components/StoreHeader";
 import StorefrontView from "@/components/StorefrontView";
 import CartDrawer from "@/components/CartDrawer";
 import PantryDrawer from "@/components/PantryDrawer";
-import PlannerForm from "@/components/PlannerForm";
-import AgentTimeline from "@/components/AgentTimeline";
-import MealPlanView from "@/components/MealPlanView";
 import RecipeDrawer from "@/components/RecipeDrawer";
-import GroceryListPanel from "@/components/GroceryListPanel";
-import BatchPrepGuide from "@/components/BatchPrepGuide";
-import SavedPlansSidebar from "@/components/SavedPlansSidebar";
+import MealPlannerWorkspace, { ResultTab } from "@/components/MealPlannerWorkspace";
+import { DEFAULT_KERALA_PLAN, DEFAULT_KERALA_PLAN_ID } from "@/lib/defaultPlan";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
-
-type ResultTab = "meals" | "groceries" | "prep";
 
 const EMPTY_CART: CartResponse = {
   items: [],
@@ -65,6 +59,7 @@ export default function HomePage() {
   const [isLoadingProducts, setIsLoadingProducts] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+
   const [cart, setCart] = useState<CartResponse>(EMPTY_CART);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
@@ -78,7 +73,9 @@ export default function HomePage() {
   const [consumingMealId, setConsumingMealId] = useState<string | null>(null);
 
   const [savedPlans, setSavedPlans] = useState<SavedPlanSummary[]>([]);
-  const [activePlan, setActivePlan] = useState<MealPlanResponse | null>(null);
+  const [activePlan, setActivePlan] = useState<MealPlanResponse | null>(
+    DEFAULT_KERALA_PLAN
+  );
   const [events, setEvents] = useState<AgentStreamEvent[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeTab, setActiveTab] = useState<ResultTab>("meals");
@@ -94,16 +91,24 @@ export default function HomePage() {
     setTimeout(() => setToastMsg((prev) => (prev === msg ? null : prev)), 4500);
   };
 
-  const loadHistory = async () => {
+  const loadHistory = async (autoSelectLatest = false) => {
     try {
       const list = await fetchSavedPlans();
       setSavedPlans(list);
+      if (autoSelectLatest && list.length > 0) {
+        const [latestPlan, cooked] = await Promise.all([
+          fetchPlanById(list[0].plan_id),
+          fetchCookedMeals(list[0].plan_id),
+        ]);
+        setActivePlan(latestPlan);
+        setCookedMealIds(cooked);
+      }
     } catch {
       // Backend might be offline during static render
     }
   };
 
-  const loadInitialCatalogAndCart = useCallback(async () => {
+  const loadInitialData = useCallback(async () => {
     try {
       const [fullCatalog, currentCart, ords, pantryItems] = await Promise.all([
         fetchProducts(),
@@ -123,8 +128,7 @@ export default function HomePage() {
   const loadFilteredProducts = useCallback(async () => {
     setIsLoadingProducts(true);
     try {
-      const prods = await fetchProducts(selectedCategory, searchQuery);
-      setProducts(prods);
+      setProducts(await fetchProducts(selectedCategory, searchQuery));
     } catch {
       // Handled gracefully if backend is offline
     } finally {
@@ -133,9 +137,9 @@ export default function HomePage() {
   }, [selectedCategory, searchQuery]);
 
   useEffect(() => {
-    loadHistory();
-    loadInitialCatalogAndCart();
-  }, [loadInitialCatalogAndCart]);
+    loadHistory(true);
+    loadInitialData();
+  }, [loadInitialData]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -148,8 +152,7 @@ export default function HomePage() {
     setErrorMsg(null);
     setConfirmedOrder(null);
     try {
-      const updated = await setCartItem(skuId, Math.max(0, qty));
-      setCart(updated);
+      setCart(await setCartItem(skuId, Math.max(0, qty)));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not update cart.");
     }
@@ -157,8 +160,7 @@ export default function HomePage() {
 
   const handleClearCart = async () => {
     try {
-      const cleared = await clearCart();
-      setCart(cleared);
+      setCart(await clearCart());
       setConfirmedOrder(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to clear cart.");
@@ -182,15 +184,10 @@ export default function HomePage() {
     }
   };
 
-  const handleUpsertPantry = async (
-    name: string,
-    quantity: number,
-    unit: string
-  ) => {
+  const handleUpsertPantry = async (name: string, quantity: number, unit: string) => {
     setErrorMsg(null);
     try {
-      const updated = await upsertPantryItem(name, quantity, unit);
-      setPantry(updated);
+      setPantry(await upsertPantryItem(name, quantity, unit));
       showToast(`Updated ${name} in Home Pantry.`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not update pantry.");
@@ -200,8 +197,7 @@ export default function HomePage() {
   const handleDeletePantry = async (canonicalIngredient: string) => {
     setErrorMsg(null);
     try {
-      const updated = await deletePantryItem(canonicalIngredient);
-      setPantry(updated);
+      setPantry(await deletePantryItem(canonicalIngredient));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not remove pantry item.");
     }
@@ -209,6 +205,13 @@ export default function HomePage() {
 
   const handleMarkCooked = async (dayNumber: number, mealId: string) => {
     if (!activePlan) return;
+    if (activePlan.plan_id === DEFAULT_KERALA_PLAN_ID) {
+      setCookedMealIds((prev) =>
+        prev.includes(mealId) ? prev : [...prev, mealId]
+      );
+      showToast("Marked as cooked in sample plan. Generate a custom plan to track live pantry deductions.");
+      return;
+    }
     setConsumingMealId(mealId);
     setErrorMsg(null);
     try {
@@ -249,7 +252,7 @@ export default function HomePage() {
     }
   };
 
-  const handlePlanWithCart = (ingredients: string[]) => {
+  const handlePlanWithItems = (ingredients: string[]) => {
     const unique = Array.from(new Set(ingredients));
     setCartIngredientsForPlan(unique);
     setIsCartOpen(false);
@@ -297,9 +300,10 @@ export default function HomePage() {
     try {
       await deleteSavedPlan(planId);
       if (activePlan?.plan_id === planId) {
-        setActivePlan(null);
+        setActivePlan(DEFAULT_KERALA_PLAN);
+        setCookedMealIds([]);
       }
-      await loadHistory();
+      await loadHistory(activePlan?.plan_id === planId);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to delete plan.");
     }
@@ -311,6 +315,53 @@ export default function HomePage() {
     preference?: string
   ) => {
     if (!activePlan) return;
+    if (activePlan.plan_id === DEFAULT_KERALA_PLAN_ID) {
+      const alternates = [
+        {
+          dish_name: "Idiappam, coconut milk stew",
+          short_description: "Steamed string hoppers paired with gently spiced vegetable stew.",
+        },
+        {
+          dish_name: "Matta rice, avial, rasam",
+          short_description: "Wholesome mixed vegetables in yogurt-coconut gravy with pepper rasam.",
+        },
+        {
+          dish_name: "Kerala parippu, cabbage thoran, rice",
+          short_description: "Comforting moong dal curry with crisp coconut cabbage stir-fry.",
+        },
+      ];
+      setActivePlan((prev) => {
+        if (!prev) return prev;
+        const pick =
+          alternates.find((a) =>
+            preference ? a.dish_name.toLowerCase().includes(preference.toLowerCase()) : false
+          ) || alternates[(dayNumber + mealId.length) % alternates.length];
+        return {
+          ...prev,
+          days: prev.days.map((d) =>
+            d.day_number !== dayNumber
+              ? d
+              : {
+                  ...d,
+                  meals: d.meals.map((m) =>
+                    m.meal_id !== mealId
+                      ? m
+                      : {
+                          ...m,
+                          dish_name:
+                            m.dish_name === pick.dish_name
+                              ? "Upma, banana & kadala"
+                              : pick.dish_name,
+                          short_description: pick.short_description,
+                        }
+                  ),
+                }
+          ),
+        };
+      });
+      showToast("Swapped dish in sample plan.");
+      return;
+    }
     setSwappingMealId(mealId);
     setErrorMsg(null);
     try {
@@ -329,7 +380,11 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-white">
+    <div
+      className={`min-h-screen flex flex-col transition-colors ${
+        mode === "planner" ? "bg-[#FAF8F3]" : "bg-white"
+      }`}
+    >
       <StoreHeader
         mode={mode}
         onModeChange={setMode}
@@ -395,181 +450,36 @@ export default function HomePage() {
             activePlan={activePlan}
           />
         ) : (
-          <div className="space-y-6 pb-12">
-            <SavedPlansSidebar
-              plans={savedPlans}
-              activePlanId={activePlan?.plan_id ?? null}
-              onSelectPlan={handleSelectSaved}
-              onDeletePlan={handleDeleteSaved}
-            />
-
-            <PlannerForm
-              onSubmit={handleGenerate}
-              isGenerating={isGenerating}
-              cartIngredients={cartIngredientsForPlan}
-              onClearCartIngredients={() => setCartIngredientsForPlan([])}
-              products={allProducts}
-              pantry={pantry}
-            />
-
-            <AgentTimeline events={events} isGenerating={isGenerating} />
-
-            {activePlan && (
-              <section className="space-y-5">
-                <div className="rounded-xl border border-[#E8E8E8] bg-white p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="text-sm font-bold text-[#1C1C1C] capitalize">
-                      {activePlan.request.cuisine_style.replace("_", " ")} •{" "}
-                      {activePlan.request.days} Days • {activePlan.request.people} People •{" "}
-                      {activePlan.request.meals_per_day} Meals/Day
-                    </div>
-                    {activePlan.agent_notes && (
-                      <p className="text-xs text-[#666666] max-w-2xl">
-                        {activePlan.agent_notes}
-                      </p>
-                    )}
-                    {activePlan.pantry_rescued_items &&
-                      activePlan.pantry_rescued_items.length > 0 && (
-                        <p className="text-xs font-semibold text-[#0C831F]">
-                          Using from Home Pantry: {activePlan.pantry_rescued_items.join(", ")} (saves ~₹
-                          {(activePlan.pantry_savings_inr ?? 0).toFixed(0)})
-                        </p>
-                      )}
-                  </div>
-
-                  <div className="flex items-center gap-5">
-                    <div className="text-right">
-                      <div className="text-xs text-[#666666]">
-                        {activePlan.budget_status === "within_budget"
-                          ? "Within Budget"
-                          : "Tight Overrun"}
-                      </div>
-                      {(activePlan.pantry_savings_inr ?? 0) > 0 &&
-                      activePlan.net_checkout_cost_inr != null ? (
-                        <div>
-                          <div className="text-lg font-extrabold text-[#1C1C1C]">
-                            Net ₹{activePlan.net_checkout_cost_inr.toFixed(0)}
-                            <span className="text-xs font-normal text-[#828282] ml-1">
-                              / ₹{activePlan.request.budget_inr.toFixed(0)}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-[#666666]">
-                            Recipe value ₹{activePlan.total_estimated_cost_inr.toFixed(0)}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="text-lg font-extrabold text-[#1C1C1C]">
-                          ₹{activePlan.total_estimated_cost_inr.toFixed(0)}
-                          <span className="text-xs font-normal text-[#828282] ml-1">
-                            / ₹{activePlan.request.budget_inr.toFixed(0)}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={isOrderingToCart}
-                      onClick={() =>
-                        handleMatchAndAddToCart(
-                          activePlan.grocery_list.map((g) => ({
-                            name: g.normalized_name || g.name,
-                            quantity: g.total_quantity,
-                            unit: g.unit,
-                            category: g.category,
-                          })),
-                          "full meal plan"
-                        )
-                      }
-                      className="rounded-lg bg-[#0C831F] hover:bg-[#096918] px-4 py-2.5 text-xs font-bold text-white transition cursor-pointer disabled:opacity-50"
-                    >
-                      {isOrderingToCart ? "Adding..." : "Add All Groceries to Cart"}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 border-b border-[#EEEEEE] pb-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("meals")}
-                    className={`rounded-lg px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                      activeTab === "meals"
-                        ? "bg-[#0C831F] text-white"
-                        : "text-[#666666] hover:bg-[#F5F5F5]"
-                    }`}
-                  >
-                    Meal Plan &amp; Recipes
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("groceries")}
-                    className={`rounded-lg px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                      activeTab === "groceries"
-                        ? "bg-[#0C831F] text-white"
-                        : "text-[#666666] hover:bg-[#F5F5F5]"
-                    }`}
-                  >
-                    Shoppable Grocery List ({activePlan.grocery_list.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("prep")}
-                    className={`rounded-lg px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                      activeTab === "prep"
-                        ? "bg-[#0C831F] text-white"
-                        : "text-[#666666] hover:bg-[#F5F5F5]"
-                    }`}
-                  >
-                    Batch Prep ({activePlan.batch_prep_guide.length})
-                  </button>
-                </div>
-
-                {activeTab === "meals" && (
-                  <MealPlanView
-                    days={activePlan.days}
-                    products={allProducts}
-                    onSelectMeal={(meal, dayNumber) => setDrawerMeal({ meal, dayNumber })}
-                    onSwapMeal={handleSwapMeal}
-                    onOrderDishIngredients={(ings, dishName) =>
-                      handleMatchAndAddToCart(ings, dishName)
-                    }
-                    onMarkCooked={handleMarkCooked}
-                    cookedMealIds={cookedMealIds}
-                    consumingMealId={consumingMealId}
-                    swappingMealId={swappingMealId}
-                    isOrderingToCart={isOrderingToCart}
-                  />
-                )}
-
-                {activeTab === "groceries" && (
-                  <GroceryListPanel
-                    items={activePlan.grocery_list}
-                    products={allProducts}
-                    cart={cart}
-                    pantry={pantry}
-                    onUpdateCartQty={handleUpdateCartQty}
-                    totalCostInr={activePlan.total_estimated_cost_inr}
-                    budgetInr={activePlan.request.budget_inr}
-                    budgetStatus={activePlan.budget_status}
-                    onOrderMissing={(missing) =>
-                      handleMatchAndAddToCart(missing, "meal plan")
-                    }
-                    isOrderingToCart={isOrderingToCart}
-                  />
-                )}
-
-                {activeTab === "prep" && (
-                  <BatchPrepGuide tasks={activePlan.batch_prep_guide} />
-                )}
-              </section>
-            )}
-          </div>
+          <MealPlannerWorkspace
+            savedPlans={savedPlans}
+            activePlan={activePlan}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            events={events}
+            isGenerating={isGenerating}
+            allProducts={allProducts}
+            cart={cart}
+            pantry={pantry}
+            cartIngredientsForPlan={cartIngredientsForPlan}
+            onClearCartIngredients={() => setCartIngredientsForPlan([])}
+            onGenerate={handleGenerate}
+            onSelectSaved={handleSelectSaved}
+            onDeleteSaved={handleDeleteSaved}
+            onSelectMeal={(meal, dayNumber) => setDrawerMeal({ meal, dayNumber })}
+            onSwapMeal={handleSwapMeal}
+            onOrderIngredients={handleMatchAndAddToCart}
+            onUpdateCartQty={handleUpdateCartQty}
+            cookedMealIds={cookedMealIds}
+            swappingMealId={swappingMealId}
+            isOrderingToCart={isOrderingToCart}
+          />
         )}
       </main>
 
       <RecipeDrawer
         meal={drawerMeal?.meal ?? null}
         dayNumber={drawerMeal?.dayNumber ?? null}
+        cuisineStyle={activePlan?.request.cuisine_style ?? "kerala"}
         products={allProducts}
         cart={cart}
         onUpdateCartQty={handleUpdateCartQty}
@@ -577,6 +487,9 @@ export default function HomePage() {
         onOrderDishIngredients={(ings, dishName) =>
           handleMatchAndAddToCart(ings, dishName)
         }
+        onMarkCooked={handleMarkCooked}
+        isCooked={drawerMeal ? cookedMealIds.includes(drawerMeal.meal.meal_id) : false}
+        isConsuming={drawerMeal ? consumingMealId === drawerMeal.meal.meal_id : false}
         isOrderingToCart={isOrderingToCart}
       />
 
@@ -589,7 +502,7 @@ export default function HomePage() {
         onCheckout={handleCheckout}
         isCheckingOut={isCheckingOut}
         confirmedOrder={confirmedOrder}
-        onPlanWithCart={handlePlanWithCart}
+        onPlanWithCart={handlePlanWithItems}
         onOpenPantry={() => setIsPantryOpen(true)}
       />
 
@@ -599,7 +512,7 @@ export default function HomePage() {
         pantry={pantry}
         onUpsertItem={handleUpsertPantry}
         onDeleteItem={handleDeletePantry}
-        onPlanWithPantry={handlePlanWithCart}
+        onPlanWithPantry={handlePlanWithItems}
       />
     </div>
   );

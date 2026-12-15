@@ -36,10 +36,10 @@ export default function SavedPlansSidebar({
           return (
             <div
               key={p.plan_id}
-              className={`w-[220px] shrink-0 rounded-lg border p-3 flex items-start justify-between gap-2 transition ${
+              className={`w-[220px] shrink-0 rounded-2xl border p-3 flex items-start justify-between gap-2 transition ${
                 active
-                  ? "border-[#0C831F] bg-[#F7FFF9]"
-                  : "border-[#E8E8E8] hover:border-[#CCCCCC] bg-white"
+                  ? "border-[#0B7D1E] bg-[#F4FBF5]"
+                  : "border-[#ECEAE4] hover:border-[#D7D4CC] bg-white"
               }`}
             >
               <button
