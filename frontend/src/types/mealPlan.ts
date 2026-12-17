@@ -1,4 +1,4 @@
-export type CuisineStyle = "kerala" | "north_indian" | "south_indian";
+export type CuisineStyle = "north_indian" | "south_indian";
 export type DietType = "veg" | "non_veg";
 export type IngredientCategory =
   | "produce"

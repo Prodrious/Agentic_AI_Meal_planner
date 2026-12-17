@@ -1,9 +1,9 @@
 import { MealPlanResponse } from "@/types/mealPlan";
 
-export const DEFAULT_KERALA_PLAN_ID = "sample_kerala_3d";
+export const DEFAULT_SOUTH_INDIAN_PLAN_ID = "sample_south_indian_3d";
 
-export const DEFAULT_KERALA_PLAN: MealPlanResponse = {
-  plan_id: DEFAULT_KERALA_PLAN_ID,
+export const DEFAULT_SOUTH_INDIAN_PLAN: MealPlanResponse = {
+  plan_id: DEFAULT_SOUTH_INDIAN_PLAN_ID,
   created_at: "2026-12-15T12:00:00Z",
   request: {
     budget_inr: 1500,
@@ -11,7 +11,7 @@ export const DEFAULT_KERALA_PLAN: MealPlanResponse = {
     people: 2,
     meals_per_day: 3,
     diet_type: "veg",
-    cuisine_style: "kerala",
+    cuisine_style: "south_indian",
     preferred_ingredients: [],
     use_pantry: true,
   },
@@ -311,7 +311,7 @@ export const DEFAULT_KERALA_PLAN: MealPlanResponse = {
   total_estimated_cost_inr: 613,
   budget_status: "within_budget",
   refinement_iterations: 0,
-  agent_notes: "Designed for Kerala home-style variety with batch reuse of kadala, coconut, and stew bases.",
+  agent_notes: "Designed for South Indian home-style variety with batch reuse of kadala, coconut, and stew bases.",
   pantry_rescued_items: [],
   pantry_savings_inr: 0,
   net_checkout_cost_inr: 613,

@@ -54,7 +54,7 @@ export default function MealPlanView({
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-start">
-      {days.map((day) => {
+      {days.map((day, dayIdx) => {
         const isDaySwapOpen = !!swapDayActive[day.day_number];
 
         return (
@@ -68,7 +68,7 @@ export default function MealPlanView({
               <button
                 type="button"
                 onClick={() => toggleDaySwapMode(day.day_number)}
-                className={`text-[12px] font-bold transition cursor-pointer ${
+                className={`text-[12px] font-bold transition active:scale-95 cursor-pointer ${
                   isDaySwapOpen
                     ? "text-[#1C1C1C] underline underline-offset-2"
                     : "text-[#0B7D1E] hover:text-[#095E16]"
@@ -80,21 +80,23 @@ export default function MealPlanView({
 
             {/* Stacked Meal Cards */}
             <div className="space-y-2.5">
-              {day.meals.map((meal) => {
+              {day.meals.map((meal, mealIdx) => {
                 const dishPhoto = getDishImage(meal, cuisineStyle);
                 const isSwapping = swappingMealId === meal.meal_id;
                 const isCooked = cookedMealIds.includes(meal.meal_id);
                 const showSwapBox =
                   swapTarget?.dayNumber === day.day_number &&
                   swapTarget?.mealId === meal.meal_id;
+                const staggerDelayMs = Math.min(450, (dayIdx * 3 + mealIdx) * 45);
 
                 return (
                   <div
                     key={meal.meal_id}
-                    className={`rounded-2xl border bg-white p-3 transition shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:shadow-[0_6px_16px_rgba(0,0,0,0.06)] ${
+                    style={{ animationDelay: `${staggerDelayMs}ms` }}
+                    className={`group animate-fade-slide-up rounded-2xl border bg-white p-3 transition-all duration-200 ease-out shadow-[0_1px_3px_rgba(0,0,0,0.03)] hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(11,93,30,0.08)] ${
                       isCooked
                         ? "border-[#0B7D1E]/35 bg-[#FAFDFB]"
-                        : "border-[#ECEAE4] hover:border-[#D7D4CC]"
+                        : "border-[#ECEAE4] hover:border-[#C9D9CC]"
                     }`}
                   >
                     <div className="flex items-center gap-3.5">
@@ -102,7 +104,7 @@ export default function MealPlanView({
                       <button
                         type="button"
                         onClick={() => onSelectMeal(meal, day.day_number)}
-                        className="relative w-[64px] h-[64px] rounded-xl overflow-hidden shrink-0 bg-[#FAF8F3] cursor-pointer group"
+                        className="relative w-[64px] h-[64px] rounded-xl overflow-hidden shrink-0 bg-[#FAF8F3] cursor-pointer"
                         aria-label={`View recipe for ${meal.dish_name}`}
                       >
                         <Image
@@ -110,7 +112,7 @@ export default function MealPlanView({
                           alt={dishPhoto.alt}
                           fill
                           sizes="64px"
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
+                          className="object-cover transition-transform duration-300 ease-out group-hover:scale-110"
                         />
                       </button>
 
@@ -121,7 +123,7 @@ export default function MealPlanView({
                             {meal.slot}
                           </span>
                           {isCooked && (
-                            <span className="inline-flex items-center gap-0.5 rounded-md bg-[#E8F6EB] px-1.5 py-0.5 text-[10px] font-bold text-[#0B7D1E]">
+                            <span className="animate-pop-in inline-flex items-center gap-0.5 rounded-md bg-[#E8F6EB] px-1.5 py-0.5 text-[10px] font-bold text-[#0B7D1E]">
                               <Check className="w-2.5 h-2.5" />
                               Cooked
                             </span>
@@ -133,13 +135,13 @@ export default function MealPlanView({
                           onClick={() => onSelectMeal(meal, day.day_number)}
                           className="text-left w-full cursor-pointer mt-0.5"
                         >
-                          <h3 className="text-[13.5px] font-bold text-[#1C1C1C] leading-[1.3] line-clamp-2 hover:text-[#0B7D1E] transition-colors">
+                          <h3 className="text-[13.5px] font-bold text-[#1C1C1C] leading-[1.3] line-clamp-2 group-hover:text-[#0B7D1E] transition-colors">
                             {meal.dish_name}
                           </h3>
                         </button>
 
                         {isDaySwapOpen && (
-                          <div className="mt-1.5">
+                          <div className="mt-1.5 animate-fade-slide-up">
                             <button
                               type="button"
                               disabled={isSwapping}
@@ -153,7 +155,7 @@ export default function MealPlanView({
                                       }
                                 )
                               }
-                              className="inline-flex items-center gap-1 rounded-md bg-[#F2F8F3] border border-[#0B7D1E]/25 px-2 py-0.5 text-[10.5px] font-bold text-[#0B7D1E] hover:bg-[#0B7D1E] hover:text-white transition cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-1 rounded-md bg-[#F2F8F3] border border-[#0B7D1E]/25 px-2 py-0.5 text-[10.5px] font-bold text-[#0B7D1E] hover:bg-[#0B7D1E] hover:text-white active:scale-95 transition cursor-pointer disabled:opacity-50"
                             >
                               <RefreshCw
                                 className={`w-2.5 h-2.5 ${
@@ -169,7 +171,7 @@ export default function MealPlanView({
 
                     {/* Inline Swap Note Box */}
                     {showSwapBox && (
-                      <div className="mt-3 pt-2.5 border-t border-[#F0EDE6] space-y-2">
+                      <div className="mt-3 pt-2.5 border-t border-[#F0EDE6] space-y-2 animate-fade-slide-up">
                         <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0B7D1E]">
                           <Sparkles className="w-3 h-3" />
                           <span>Replace {meal.dish_name}</span>

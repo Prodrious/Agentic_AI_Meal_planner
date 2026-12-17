@@ -222,7 +222,7 @@ export default function GroceryListPanel({
   };
 
   return (
-    <aside className="rounded-2xl border border-[#ECEAE4] bg-white p-5 shadow-[0_2px_14px_rgba(0,0,0,0.04)] space-y-4 lg:sticky lg:top-[102px]">
+    <aside className="animate-fade-slide-up rounded-2xl border border-[#ECEAE4] bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.04)] space-y-4 lg:sticky lg:top-[102px]">
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[18px] font-extrabold text-[#1C1C1C] tracking-tight">
@@ -273,7 +273,7 @@ export default function GroceryListPanel({
                     type="button"
                     onClick={() => toggleOwned(row.key, false)}
                     title="Click to mark as already at home"
-                    className="w-full flex items-baseline justify-between gap-3 py-1 px-1.5 -mx-1.5 rounded-lg hover:bg-[#FAF8F3] text-left transition group cursor-pointer"
+                    className="w-full flex items-baseline justify-between gap-3 py-1 px-2 -mx-2 rounded-lg hover:bg-[#FAF8F3] hover:translate-x-0.5 text-left transition-all duration-150 group cursor-pointer"
                   >
                     <div className="min-w-0 flex-1 text-[13px] leading-snug">
                       <span className="font-semibold text-[#1C1C1C] capitalize group-hover:text-[#0B7D1E] transition-colors">
@@ -294,9 +294,14 @@ export default function GroceryListPanel({
                         </span>
                       )}
                     </div>
-                    <span className="text-[13px] font-bold text-[#1C1C1C] tabular-nums shrink-0">
-                      ₹{row.effectiveCost}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 text-[10px] font-bold text-[#0B7D1E] bg-[#EEF8F0] px-1.5 py-0.5 rounded">
+                        Have it
+                      </span>
+                      <span className="text-[13px] font-bold text-[#1C1C1C] tabular-nums">
+                        ₹{row.effectiveCost}
+                      </span>
+                    </div>
                   </button>
                 ))}
               </div>
@@ -361,7 +366,7 @@ export default function GroceryListPanel({
           type="button"
           disabled={isOrderingToCart || missingRows.length === 0}
           onClick={() => onOrderMissing(missingIngredientsPayload)}
-          className="w-full rounded-xl bg-[#0B7D1E] hover:bg-[#096918] text-white py-3.5 px-4 text-[14px] font-extrabold transition cursor-pointer disabled:opacity-50 shadow-xs"
+          className="w-full rounded-xl bg-[#0B7D1E] hover:bg-[#096918] hover:-translate-y-0.5 active:scale-[0.98] text-white py-3.5 px-4 text-[14px] font-extrabold transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:hover:translate-y-0 shadow-[0_4px_14px_rgba(11,125,30,0.22)] hover:shadow-[0_8px_20px_rgba(11,125,30,0.28)]"
         >
           {isOrderingToCart
             ? "Adding items to cart..."

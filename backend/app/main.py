@@ -16,7 +16,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Agentic Indian Meal Prep Planner",
-    description="LangGraph + Groq multi-agent meal prep planner for Kerala, North Indian, and South Indian cuisines.",
+    description="LangGraph + Groq multi-agent meal prep planner for North Indian and South Indian cuisines.",
     version="1.0.0",
     lifespan=lifespan,
 )

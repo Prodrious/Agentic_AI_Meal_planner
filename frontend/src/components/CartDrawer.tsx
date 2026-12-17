@@ -35,8 +35,8 @@ export default function CartDrawer({
   const cartIngredientNames = cart.items.map((i) => i.sku.canonical_ingredient);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/45">
-      <div className="w-full max-w-[420px] bg-[#F5F7FD] h-full flex flex-col shadow-2xl">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/45 animate-backdrop-in">
+      <div className="w-full max-w-[420px] bg-[#F5F7FD] h-full flex flex-col shadow-2xl animate-drawer-in">
         {/* Header */}
         <div className="bg-white px-5 py-4 border-b border-[#EEEEEE] flex items-center justify-between">
           <h3 className="text-[17px] font-extrabold text-[#1C1C1C]">My Cart</h3>

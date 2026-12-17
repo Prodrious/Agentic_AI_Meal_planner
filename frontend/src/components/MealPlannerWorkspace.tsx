@@ -49,7 +49,6 @@ interface MealPlannerWorkspaceProps {
 }
 
 const CUISINE_DISPLAY: Record<string, string> = {
-  kerala: "KERALA",
   north_indian: "NORTH INDIAN",
   south_indian: "SOUTH INDIAN",
 };
@@ -132,13 +131,13 @@ export default function MealPlannerWorkspace({
   return (
     <div className="space-y-6 pb-14">
       {isFormExpanded && (
-        <div className="space-y-3">
+        <div className="space-y-3 animate-fade-slide-up">
           {activePlan && !isGenerating && (
             <div className="flex items-center justify-end">
               <button
                 type="button"
                 onClick={() => setIsFormExpanded(false)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-bold text-[#4F4F4F] hover:text-[#1C1C1C] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2DFD7] bg-white px-3 py-1.5 text-xs font-bold text-[#4F4F4F] hover:text-[#1C1C1C] active:scale-[0.98] transition cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
                 Back to plan
@@ -163,8 +162,11 @@ export default function MealPlannerWorkspace({
           {/* LEFT MAIN COLUMN: Deep Green Hero + Multi-Column Day Cards */}
           <div className="space-y-5 min-w-0">
             {/* Deep Green Hero Card */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B5D1E] via-[#0B6620] to-[#084D18] p-5 sm:p-6 text-white shadow-[0_6px_24px_rgba(11,93,30,0.18)]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            <div className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B5D1E] via-[#0B6620] to-[#084D18] p-5 sm:p-6 text-white shadow-[0_8px_28px_rgba(11,93,30,0.2)] animate-fade-slide-up">
+              {/* Subtle radial ambient highlight */}
+              <div className="pointer-events-none absolute -top-16 -right-12 h-56 w-56 rounded-full bg-[#9BE2AB]/15 blur-2xl transition-transform duration-500 group-hover:scale-125" />
+
+              <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                 <div className="flex-1 min-w-0 space-y-3">
                   <div className="text-[11px] font-extrabold tracking-[0.09em] uppercase text-[#9BE2AB]">
                     {CUISINE_DISPLAY[activePlan.request.cuisine_style] ||
@@ -183,12 +185,12 @@ export default function MealPlannerWorkspace({
                   {/* Budget Progress Bar */}
                   <div className="space-y-1.5 max-w-md pt-0.5">
                     <div className="flex items-baseline justify-between gap-3 text-xs sm:text-[13px]">
-                      <span className="font-semibold text-white/95">
+                      <span className="font-semibold text-white/95 tabular-nums">
                         Groceries ₹{displayGroceriesCost.toLocaleString("en-IN")} of ₹
                         {budgetInr.toLocaleString("en-IN")}
                       </span>
                       <span
-                        className={`font-bold ${
+                        className={`font-bold tabular-nums ${
                           budgetDiff >= 0 ? "text-[#9BE2AB]" : "text-[#F8CB46]"
                         }`}
                       >
@@ -200,21 +202,23 @@ export default function MealPlannerWorkspace({
 
                     <div className="h-2 w-full rounded-full bg-white/20 overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
+                        className={`relative h-full rounded-full transition-all duration-700 ease-out overflow-hidden ${
                           budgetDiff >= 0 ? "bg-[#E9B949]" : "bg-orange-400"
                         }`}
                         style={{ width: `${budgetPct}%` }}
-                      />
+                      >
+                        <span className="animate-shimmer absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* 3 Overlapping Real Dish Photos */}
+                {/* 3 Overlapping Real Dish Photos with interactive fan-out */}
                 {heroImages.length > 0 && (
                   <div className="flex items-center justify-center sm:justify-end shrink-0 pt-1 sm:pt-0">
                     <div className="flex items-center">
                       {heroImages[0] && (
-                        <div className="relative w-[74px] h-[74px] sm:w-[84px] sm:h-[84px] rounded-2xl overflow-hidden border-[3px] border-[#F6E6CA] bg-[#FBF2E1] shadow-md -mr-3.5 z-0 -rotate-2">
+                        <div className="relative w-[74px] h-[74px] sm:w-[84px] sm:h-[84px] rounded-2xl overflow-hidden border-[3px] border-[#F6E6CA] bg-[#FBF2E1] shadow-md -mr-3.5 z-0 -rotate-2 transition-all duration-300 ease-out group-hover:-rotate-6 group-hover:-translate-x-1.5">
                           <Image
                             src={heroImages[0].src}
                             alt={heroImages[0].alt}
@@ -225,7 +229,7 @@ export default function MealPlannerWorkspace({
                         </div>
                       )}
                       {heroImages[1] && (
-                        <div className="relative w-[86px] h-[86px] sm:w-[98px] sm:h-[98px] rounded-2xl overflow-hidden border-[3px] border-white bg-white shadow-xl z-10">
+                        <div className="relative w-[86px] h-[86px] sm:w-[98px] sm:h-[98px] rounded-2xl overflow-hidden border-[3px] border-white bg-white shadow-xl z-10 transition-all duration-300 ease-out group-hover:scale-105 group-hover:-translate-y-1">
                           <Image
                             src={heroImages[1].src}
                             alt={heroImages[1].alt}
@@ -236,7 +240,7 @@ export default function MealPlannerWorkspace({
                         </div>
                       )}
                       {heroImages[2] && (
-                        <div className="relative w-[74px] h-[74px] sm:w-[84px] sm:h-[84px] rounded-2xl overflow-hidden border-[3px] border-[#DDF0E2] bg-[#EBF7EE] shadow-md -ml-3.5 z-0 rotate-2">
+                        <div className="relative w-[74px] h-[74px] sm:w-[84px] sm:h-[84px] rounded-2xl overflow-hidden border-[3px] border-[#DDF0E2] bg-[#EBF7EE] shadow-md -ml-3.5 z-0 rotate-2 transition-all duration-300 ease-out group-hover:rotate-6 group-hover:translate-x-1.5">
                           <Image
                             src={heroImages[2].src}
                             alt={heroImages[2].alt}

@@ -1,7 +1,7 @@
 from typing import Literal
 from pydantic import BaseModel, Field
 
-CuisineStyle = Literal["kerala", "north_indian", "south_indian"]
+CuisineStyle = Literal["north_indian", "south_indian"]
 DietType = Literal["veg", "non_veg"]
 IngredientCategory = Literal[
     "produce",

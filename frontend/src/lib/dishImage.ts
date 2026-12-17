@@ -65,15 +65,13 @@ const DISH_RULES: { keywords: string[]; src: string }[] = [
 ];
 
 const CUISINE_FALLBACKS: Record<CuisineStyle, string[]> = {
-  kerala: [
-    "/images/dishes/appam_stew.jpg",
-    "/images/dishes/kerala_meals.jpg",
-    "/images/dishes/puttu_kadala.jpg",
-  ],
   south_indian: [
     "/images/dishes/dosa_idli_sambar.jpg",
     "/images/dishes/sambar_thoran.jpg",
     "/images/dishes/pongal_upma.jpg",
+    "/images/dishes/appam_stew.jpg",
+    "/images/dishes/kerala_meals.jpg",
+    "/images/dishes/puttu_kadala.jpg",
   ],
   north_indian: [
     "/images/dishes/poha_paratha.jpg",
@@ -84,7 +82,7 @@ const CUISINE_FALLBACKS: Record<CuisineStyle, string[]> = {
 
 export function getDishImage(
   meal: Pick<MealItem, "dish_name" | "slot" | "is_veg">,
-  cuisineStyle: CuisineStyle = "kerala"
+  cuisineStyle: CuisineStyle = "south_indian"
 ): DishPhoto {
   const haystack = meal.dish_name.toLowerCase();
 
@@ -110,7 +108,7 @@ export function getDishImage(
   }
 
   const slotLower = meal.slot.toLowerCase();
-  const fallbacks = CUISINE_FALLBACKS[cuisineStyle] || CUISINE_FALLBACKS.kerala;
+  const fallbacks = CUISINE_FALLBACKS[cuisineStyle] || CUISINE_FALLBACKS.south_indian;
   if (slotLower.includes("breakfast")) {
     return { src: fallbacks[0], alt: meal.dish_name };
   }
@@ -136,7 +134,7 @@ export function getHeroDishImages(plan: MealPlanResponse): DishPhoto[] {
     }
   }
 
-  for (const fallbackSrc of CUISINE_FALLBACKS[cuisine] || CUISINE_FALLBACKS.kerala) {
+  for (const fallbackSrc of CUISINE_FALLBACKS[cuisine] || CUISINE_FALLBACKS.south_indian) {
     if (!seenSrc.has(fallbackSrc)) {
       seenSrc.add(fallbackSrc);
       chosen.push({ src: fallbackSrc, alt: `${cuisine} meal` });

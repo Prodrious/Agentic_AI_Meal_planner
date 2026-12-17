@@ -38,8 +38,8 @@ export default function StoreHeader({
             onClick={() => onModeChange("store")}
             className="text-[28px] sm:text-[32px] font-black tracking-[-0.04em] leading-none cursor-pointer select-none"
           >
-            <span className="text-[#F8CB46]">rasoi</span>
-            <span className="text-[#0C831F]">dash</span>
+            <span className="text-[#F8CB46]">Kitchen</span>
+            <span className="text-[#0C831F]">Sync</span>
           </button>
 
           <div className="hidden md:block h-11 w-px bg-[#EEEEEE]" />

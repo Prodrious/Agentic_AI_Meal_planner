@@ -34,7 +34,7 @@ interface RecipeDrawerProps {
 export default function RecipeDrawer({
   meal,
   dayNumber,
-  cuisineStyle = "kerala",
+  cuisineStyle = "south_indian",
   products,
   cart,
   onUpdateCartQty,
@@ -51,8 +51,8 @@ export default function RecipeDrawer({
   const dishPhoto = getDishImage(meal, cuisineStyle);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/45">
-      <div className="w-full max-w-xl bg-white h-full overflow-y-auto shadow-2xl border-l border-[#EEEEEE] flex flex-col">
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/45 animate-backdrop-in">
+      <div className="w-full max-w-xl bg-white h-full overflow-y-auto shadow-2xl border-l border-[#EEEEEE] flex flex-col animate-drawer-in">
         <div className="sticky top-0 z-10 bg-white border-b border-[#EEEEEE] px-6 py-4 flex items-start justify-between gap-4">
           <div className="flex items-start gap-3.5 min-w-0">
             <div className="relative w-16 h-16 rounded-xl overflow-hidden border border-[#ECEAE4] bg-[#FAF8F3] shrink-0">

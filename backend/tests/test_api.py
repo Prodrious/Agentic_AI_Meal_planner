@@ -88,7 +88,7 @@ async def test_api_health_and_crud_flow(tmp_path: Path, monkeypatch):
                 "people": 2,
                 "meals_per_day": 1,
                 "diet_type": "veg",
-                "cuisine_style": "kerala",
+                "cuisine_style": "south_indian",
             },
         )
         assert res.status_code == 200
@@ -112,3 +112,16 @@ async def test_api_health_and_crud_flow(tmp_path: Path, monkeypatch):
 
         missing = await client.get("/api/plans/plan_test_123")
         assert missing.status_code == 404
+
+        invalid = await client.post(
+            "/api/plans/generate",
+            json={
+                "budget_inr": 800,
+                "days": 1,
+                "people": 2,
+                "meals_per_day": 1,
+                "diet_type": "veg",
+                "cuisine_style": "kerala",
+            },
+        )
+        assert invalid.status_code == 422

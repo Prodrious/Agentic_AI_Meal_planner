@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 import uuid
 import aiosqlite
@@ -71,7 +72,13 @@ class PlanRepository:
                 (limit,),
             ) as cursor:
                 rows = await cursor.fetchall()
-        return [SavedPlanSummary(**dict(row)) for row in rows]
+        summaries: list[SavedPlanSummary] = []
+        for row in rows:
+            data = dict(row)
+            if data.get("cuisine_style") == "kerala":
+                data["cuisine_style"] = "south_indian"
+            summaries.append(SavedPlanSummary(**data))
+        return summaries
 
     async def get_plan(self, plan_id: str) -> MealPlanResponse | None:
         async with aiosqlite.connect(self.db_path) as db:
@@ -82,7 +89,10 @@ class PlanRepository:
                 row = await cursor.fetchone()
         if not row:
             return None
-        return MealPlanResponse.model_validate_json(row[0])
+        payload = json.loads(row[0])
+        if isinstance(payload.get("request"), dict) and payload["request"].get("cuisine_style") == "kerala":
+            payload["request"]["cuisine_style"] = "south_indian"
+        return MealPlanResponse.model_validate(payload)
 
     async def delete_plan(self, plan_id: str) -> bool:
         async with aiosqlite.connect(self.db_path) as db:

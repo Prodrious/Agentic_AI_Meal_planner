@@ -38,7 +38,7 @@ import CartDrawer from "@/components/CartDrawer";
 import PantryDrawer from "@/components/PantryDrawer";
 import RecipeDrawer from "@/components/RecipeDrawer";
 import MealPlannerWorkspace, { ResultTab } from "@/components/MealPlannerWorkspace";
-import { DEFAULT_KERALA_PLAN, DEFAULT_KERALA_PLAN_ID } from "@/lib/defaultPlan";
+import { DEFAULT_SOUTH_INDIAN_PLAN, DEFAULT_SOUTH_INDIAN_PLAN_ID } from "@/lib/defaultPlan";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
 
 const EMPTY_CART: CartResponse = {
@@ -74,7 +74,7 @@ export default function HomePage() {
 
   const [savedPlans, setSavedPlans] = useState<SavedPlanSummary[]>([]);
   const [activePlan, setActivePlan] = useState<MealPlanResponse | null>(
-    DEFAULT_KERALA_PLAN
+    DEFAULT_SOUTH_INDIAN_PLAN
   );
   const [events, setEvents] = useState<AgentStreamEvent[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -205,7 +205,7 @@ export default function HomePage() {
 
   const handleMarkCooked = async (dayNumber: number, mealId: string) => {
     if (!activePlan) return;
-    if (activePlan.plan_id === DEFAULT_KERALA_PLAN_ID) {
+    if (activePlan.plan_id === DEFAULT_SOUTH_INDIAN_PLAN_ID) {
       setCookedMealIds((prev) =>
         prev.includes(mealId) ? prev : [...prev, mealId]
       );
@@ -300,7 +300,7 @@ export default function HomePage() {
     try {
       await deleteSavedPlan(planId);
       if (activePlan?.plan_id === planId) {
-        setActivePlan(DEFAULT_KERALA_PLAN);
+        setActivePlan(DEFAULT_SOUTH_INDIAN_PLAN);
         setCookedMealIds([]);
       }
       await loadHistory(activePlan?.plan_id === planId);
@@ -315,7 +315,7 @@ export default function HomePage() {
     preference?: string
   ) => {
     if (!activePlan) return;
-    if (activePlan.plan_id === DEFAULT_KERALA_PLAN_ID) {
+    if (activePlan.plan_id === DEFAULT_SOUTH_INDIAN_PLAN_ID) {
       const alternates = [
         {
           dish_name: "Idiappam, coconut milk stew",
@@ -403,7 +403,7 @@ export default function HomePage() {
       {(toastMsg || errorMsg) && (
         <div className="fixed bottom-5 right-5 z-50 max-w-md space-y-2">
           {toastMsg && (
-            <div className="rounded-lg border border-[#0C831F]/30 bg-white shadow-lg px-4 py-3 text-xs font-semibold text-[#1C1C1C] flex items-center justify-between gap-3">
+            <div className="animate-pop-in rounded-xl border border-[#0C831F]/30 bg-white shadow-lg px-4 py-3 text-xs font-semibold text-[#1C1C1C] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#0C831F] shrink-0" />
                 <span>{toastMsg}</span>
@@ -418,7 +418,7 @@ export default function HomePage() {
             </div>
           )}
           {errorMsg && (
-            <div className="rounded-lg border border-rose-300 bg-rose-50 shadow-lg px-4 py-3 text-xs font-semibold text-rose-800 flex items-center justify-between gap-3">
+            <div className="animate-pop-in rounded-xl border border-rose-300 bg-rose-50 shadow-lg px-4 py-3 text-xs font-semibold text-rose-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{errorMsg}</span>
@@ -479,7 +479,7 @@ export default function HomePage() {
       <RecipeDrawer
         meal={drawerMeal?.meal ?? null}
         dayNumber={drawerMeal?.dayNumber ?? null}
-        cuisineStyle={activePlan?.request.cuisine_style ?? "kerala"}
+        cuisineStyle={activePlan?.request.cuisine_style ?? "south_indian"}
         products={allProducts}
         cart={cart}
         onUpdateCartQty={handleUpdateCartQty}

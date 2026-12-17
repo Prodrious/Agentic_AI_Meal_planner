@@ -128,7 +128,7 @@ async def test_menu_architect_receives_cart_preferred_ingredients():
         people=2,
         meals_per_day=1,
         diet_type="veg",
-        cuisine_style="kerala",
+        cuisine_style="south_indian",
         preferred_ingredients=["black chickpeas", "coconut"],
     )
     # Invoke just the menu_architect node directly via compiled graph node lookup

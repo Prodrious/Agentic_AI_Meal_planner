@@ -12,7 +12,6 @@ interface SavedPlansSidebarProps {
 }
 
 const CUISINE_LABEL: Record<string, string> = {
-  kerala: "Kerala",
   north_indian: "North Indian",
   south_indian: "South Indian",
 };

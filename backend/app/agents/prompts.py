@@ -1,21 +1,18 @@
 from app.models.schemas import CuisineStyle, DietType
 
 CUISINE_GUIDANCE: dict[CuisineStyle, str] = {
-    "kerala": (
-        "Authentic Kerala home-style cuisine. Emphasize coconut oil, grated coconut, curry leaves, "
-        "mustard seeds, shallots, ginger, green chillies, matta rice, puttu, appam, idiappam, kadala curry, "
-        "parippu, thoran, avial, olan, sambar, rasam, moru curry. If non-veg is enabled, include Kerala-style "
-        "egg roast, nadan chicken curry/roast, or sardine/mackerel/fish curry (using budget-appropriate proteins)."
-    ),
     "north_indian": (
         "Authentic North Indian home-style cuisine. Emphasize whole wheat roti/phulka/paratha, jeera rice, "
         "poha, dalia, dal tadka, rajma, chole, aloo gobi, palak paneer/bhurji, mixed veg sabzi, raita. "
         "If non-veg is enabled, include egg bhurji/curry or homestyle chicken curry/keema."
     ),
     "south_indian": (
-        "Authentic South Indian home-style cuisine (Tamil, Karnataka, Andhra/Telangana staples). Emphasize "
-        "idli, dosa, uttapam, rava upma, ven pongal, pesarattu, sambar, rasam, coconut/tomato chutney, poriyal, "
-        "kootu, lemon/tamarind/curd rice, bisibelebath. If non-veg is enabled, include egg masala or Chettinad chicken."
+        "Authentic South Indian home-style cuisine (covering Tamil, Kerala, Karnataka, and Andhra/Telangana staples). "
+        "Emphasize idli, dosa, uttapam, rava upma, ven pongal, pesarattu, appam, idiappam, puttu, kadala curry, "
+        "matta rice, coconut oil, grated coconut, curry leaves, shallots, sambar, rasam, parippu, thoran, avial, "
+        "olan, moru curry, coconut/tomato chutney, poriyal, kootu, lemon/tamarind/curd rice, and bisibelebath. "
+        "If non-veg is enabled, include egg masala, Kerala-style egg roast, nadan chicken curry/roast, "
+        "Chettinad chicken, or sardine/mackerel/fish curry (using budget-appropriate proteins)."
     ),
 }
 
